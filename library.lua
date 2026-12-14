@@ -153,6 +153,10 @@ local function buatTab(nama, urut)
 		Font = FONT_JUDUL, AutoButtonColor = false,
 	}, barTab)
 	sudut(tab, 7)
+	-- teks selalu muat di dalam tab
+	tab.TextScaled, tab.TextTruncate = true, Enum.TextTruncate.AtEnd
+	buat("UITextSizeConstraint", {MaxTextSize = 13, MinTextSize = 8}, tab)
+	buat("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, tab)
 	local hal = buat("ScrollingFrame", {
 		Size = UDim2.new(1, -20, 1, -138), Position = UDim2.fromOffset(12, 50),
 		BackgroundTransparency = 1, Visible = false, ScrollBarThickness = 3,
@@ -160,10 +164,13 @@ local function buatTab(nama, urut)
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	}, badan)
 	buat("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, hal)
-	table.insert(halaman, {tab = tab, hal = hal})
-	local n = #halaman
+	table.insert(halaman, {tab = tab, hal = hal, bobot = math.max(utf8.len(nama), 8)})
+	-- lebar tiap tab sebanding dengan panjang namanya
+	local n, total = #halaman, 0
+	for _, h in ipairs(halaman) do total += h.bobot end
 	for _, h in ipairs(halaman) do
-		h.tab.Size = UDim2.new(1 / n, -8 * (n - 1) / n, 1, 0)
+		local porsi = h.bobot / total
+		h.tab.Size = UDim2.new(porsi, -8 * (n - 1) * porsi, 1, 0)
 	end
 	local function pilih()
 		for _, h in ipairs(halaman) do
