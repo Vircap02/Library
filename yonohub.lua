@@ -63,7 +63,7 @@ local ColorThemes = {
 }
 
 local ThemeOrder = { "Default", "Aurora", "Senja", "Lautan", "Neon" }
-local FpsPresets = { 60, 120, 240, 0 } -- 0 = Uncap
+local FpsPresets = { 60, 120, 240, 0 }
 
 local function safeCall(fn, ...)
 	if type(fn) ~= "function" then return end
@@ -213,7 +213,7 @@ function SimpleAutoGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
-	local footerText = options.FooterText or options.Watermark or "YonoGGamingHub"
+	local footerText = options.FooterText or options.Watermark or "SimpleAutoGui • YonoHub"
 	local showFooter = options.ShowFooter ~= false and tostring(footerText) ~= ""
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
@@ -286,7 +286,7 @@ function SimpleAutoGui.new(options)
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	local mainContentHeight = 46 + 6 + 42 -- AutoPlayRow + AntiAfkRow
+	local mainContentHeight = 46 + 6 + 42
 	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
 	local manualResizeActive = false
@@ -512,7 +512,14 @@ function SimpleAutoGui.new(options)
 	minimizeBtn.ZIndex = 6
 	minimizeBtn.Parent = headerBar
 	addCorner(minimizeBtn, 7)
-	addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
+	local minimizeBtnStroke = addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
+
+	minimizeBtn.MouseEnter:Connect(function()
+		tween(minimizeBtnStroke, { Color = accentBar.BackgroundColor3 }, 0.14)
+	end)
+	minimizeBtn.MouseLeave:Connect(function()
+		tween(minimizeBtnStroke, { Color = DefaultTheme.Stroke }, 0.14)
+	end)
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"
@@ -674,7 +681,6 @@ function SimpleAutoGui.new(options)
 	addCorner(btn, 7)
 	local btnStroke = addStroke(btn, initialState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
 
-	-- Baris Anti-AFK bawaan di bawah Auto Play
 	local antiAfkRow = Instance.new("Frame")
 	antiAfkRow.Name = "AntiAfkRow"
 	antiAfkRow.Size = UDim2.new(1, 0, 0, 42)
@@ -929,7 +935,6 @@ function SimpleAutoGui.new(options)
 	addCorner(resetSizeBtn, 6)
 	addStroke(resetSizeBtn, DefaultTheme.Stroke, 1)
 
-	-- Baris FPS Cap & Low Graphics Mode Cepat
 	local gfxSettingCard = Instance.new("Frame")
 	gfxSettingCard.Name = "GfxSettingCard"
 	gfxSettingCard.LayoutOrder = 5
@@ -971,7 +976,6 @@ function SimpleAutoGui.new(options)
 	addCorner(lowGfxBtn, 6)
 	addStroke(lowGfxBtn, DefaultTheme.Stroke, 1)
 
-	-- Baris Live Stats & Panic Unload UI
 	local statsSettingCard = Instance.new("Frame")
 	statsSettingCard.Name = "StatsSettingCard"
 	statsSettingCard.LayoutOrder = 6
@@ -1116,14 +1120,38 @@ function SimpleAutoGui.new(options)
 	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 6), UDim2.new(0, 12, 1, -6))
 
 	local minimizeToken = 0
+	local state = initialState
+	local customStatus = nil
+	local currentThemeName = "Default"
+	local currentAccentColor = DefaultTheme.Accent
+	local currentStrokeColor = DefaultTheme.Stroke
+	local currentTransparencyPercent = 0
+	local antiAfkEnabled = antiAfkEnabled
+
+	local function refreshSideLightColors()
+		borderLightGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, currentAccentColor),
+			ColorSequenceKeypoint.new(0.35, currentStrokeColor),
+			ColorSequenceKeypoint.new(0.7, currentAccentColor),
+			ColorSequenceKeypoint.new(1, currentStrokeColor),
+		})
+		leftSideLight.BackgroundColor3 = currentAccentColor
+		rightSideLight.BackgroundColor3 = currentAccentColor
+	end
 
 	local function applySideLightsVisibility()
-		local active = sideLightsEnabled and (not isMinimized)
-		borderLightGrad.Enabled = active
-		panelStroke.Enabled = not isMinimized
-		leftSideLight.Visible = active
-		rightSideLight.Visible = active
+		-- Saat minimize, borderLightGrad tetap hidup sebagai kilau tepi kapsul yang halus
+		borderLightGrad.Enabled = sideLightsEnabled or isMinimized
+		panelStroke.Enabled = true
+		leftSideLight.Visible = sideLightsEnabled and (not isMinimized)
+		rightSideLight.Visible = sideLightsEnabled and (not isMinimized)
 		sideLightToggleBtn.Text = "Side Light: " .. (sideLightsEnabled and "ON" or "OFF")
+	end
+
+	local function refreshMinimizedSubtext()
+		if not isMinimized then return end
+		local baseSub = customStatus or (state and activeSubtitle or idleSubtitle)
+		statusLabel.Text = ("%s • %s"):format(baseSub, formatDuration(os.clock() - startClock))
 	end
 
 	local function applyMinimizeState(instant)
@@ -1137,11 +1165,11 @@ function SimpleAutoGui.new(options)
 			rightHandle.Visible = false
 			topHandle.Visible = false
 			bottomHandle.Visible = false
-			panelStroke.Enabled = false
 			for _, sh in ipairs(shadows) do
 				sh.Visible = false
 			end
 			applySideLightsVisibility()
+			refreshMinimizedSubtext()
 
 			if instant then
 				root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
@@ -1157,6 +1185,7 @@ function SimpleAutoGui.new(options)
 				end)
 			end
 		else
+			statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
 			if autoFitHeight and not manualResizeActive then
 				currentExpandedHeight = computeFittedHeight()
 			end
@@ -1326,12 +1355,6 @@ function SimpleAutoGui.new(options)
 		end)
 	end
 
-	local state = initialState
-	local customStatus = nil
-	local currentThemeName = "Default"
-	local currentAccentColor = DefaultTheme.Accent
-	local currentStrokeColor = DefaultTheme.Stroke
-	local currentTransparencyPercent = 0
 	local sliderFills = {}
 	local sliderRows = {}
 	local extraToggleRows = {}
@@ -1341,17 +1364,6 @@ function SimpleAutoGui.new(options)
 	local extraActionButtons = {}
 	local extraLabels = {}
 	local TAP_SLOP = 8
-
-	local function refreshSideLightColors()
-		borderLightGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, currentAccentColor),
-			ColorSequenceKeypoint.new(0.35, currentStrokeColor),
-			ColorSequenceKeypoint.new(0.7, currentAccentColor),
-			ColorSequenceKeypoint.new(1, currentStrokeColor),
-		})
-		leftSideLight.BackgroundColor3 = currentAccentColor
-		rightSideLight.BackgroundColor3 = currentAccentColor
-	end
 
 	local function bindSafeTap(targetFrame, actionBtn, onTap)
 		local lastClock = 0
@@ -1458,7 +1470,12 @@ function SimpleAutoGui.new(options)
 		btnStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.OffStroke
 		mainRowStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.Stroke
 		mainGlowStrip.BackgroundTransparency = state and 0.15 or 1
-		statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
+
+		if isMinimized then
+			refreshMinimizedSubtext()
+		else
+			statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
+		end
 
 		local anyActive = state or antiAfkEnabled
 		liveBadge.BackgroundColor3 = anyActive and DefaultTheme.OnBg or frame.BackgroundColor3
@@ -2077,7 +2094,6 @@ function SimpleAutoGui.new(options)
 		self:Destroy()
 	end
 
-	-- Anti-AFK keep-alive loop ringan
 	task.spawn(function()
 		while not isDestroyed do
 			task.wait(120)
@@ -2326,18 +2342,32 @@ function SimpleAutoGui.new(options)
 			local ping = getPingMs()
 			local pingText = ping and (tostring(ping) .. "ms") or "--ms"
 			liveStatsLabel.Text = ("FPS: %d | Ping: %s | %s"):format(fps, pingText, formatDuration(os.clock() - startClock))
+			refreshMinimizedSubtext()
 			statsAccum = 0
 			frameCount = 0
 		end
 
-		if not root.Visible or isMinimized then return end
+		if not root.Visible then return end
 
 		local wave = (math.sin(os.clock() * 3.4) + 1) * 0.5
-		if state or antiAfkEnabled then
+		local anyActive = state or antiAfkEnabled
+
+		if anyActive then
 			liveDot.BackgroundTransparency = 0.1 + wave * 0.65
 		else
-			liveDot.BackgroundTransparency = 0.25
+			liveDot.BackgroundTransparency = 0.25 + wave * 0.35
 		end
+
+		if isMinimized then
+			lightPhase = (lightPhase + dt * 110) % 360
+			borderLightGrad.Rotation = lightPhase
+			accentBar.BackgroundColor3 = anyActive and DefaultTheme.OnStroke or currentAccentColor
+			accentBar.BackgroundTransparency = 0.1 + wave * 0.35
+			statusLabel.TextColor3 = anyActive and DefaultTheme.OnStroke or DefaultTheme.TextMuted
+			return
+		end
+
+		accentBar.BackgroundColor3 = currentAccentColor
 
 		for _, entry in ipairs(activeGlowStrips) do
 			if entry.strip and entry.strip.Parent then
