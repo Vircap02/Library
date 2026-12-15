@@ -495,8 +495,17 @@ saatTutup(function() k3:Disconnect() end)
 notif("Panel siap digunakan")
 
 -- ===== TOMBOL MELAYANG (buka/sembunyikan, cocok untuk HP) =====
+local function posisiSisi(sisi, y)
+	return sisi == "kiri" and UDim2.new(0, 8, 0, y) or UDim2.new(1, -52, 0, y)
+end
+local posAwalBulat = UDim2.new(1, -58, 0.4, 0)
+local bulatSimpan = ambil("_sys/bulat", nil)
+if type(bulatSimpan) == "table" and tonumber(bulatSimpan.y) then
+	local v = workspace.CurrentCamera.ViewportSize
+	posAwalBulat = posisiSisi(bulatSimpan.s, math.clamp(bulatSimpan.y, 0, math.max(0, v.Y - 80)))
+end
 local bulat = buat("TextButton", {
-	Text = "≡", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -58, 0.4, 0),
+	Text = "≡", Size = UDim2.fromOffset(44, 44), Position = posAwalBulat,
 	BackgroundColor3 = C.latar, TextColor3 = C.teks, TextSize = 24,
 	Font = FONT_JUDUL, AutoButtonColor = false,
 }, gui)
@@ -506,7 +515,43 @@ local cincin = buat("UIStroke", {
 }, bulat)
 TweenService:Create(cincin, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 	{Transparency = 0.7}):Play()
+-- Geser tombol ke mana saja; saat dilepas menempel ke sisi layar terdekat
+local seretB, mulaiB, posB, bergerak
+bulat.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		seretB, mulaiB, bergerak = i, i.Position, false
+		posB = bulat.AbsolutePosition - gui.AbsolutePosition
+	end
+end)
+local b1 = UIS.InputChanged:Connect(function(i)
+	if seretB and (i == seretB or (seretB.UserInputType == Enum.UserInputType.MouseButton1
+		and i.UserInputType == Enum.UserInputType.MouseMovement)) then
+		local d = i.Position - mulaiB
+		if not bergerak and d.Magnitude < 6 then return end -- di bawah 6px dianggap ketukan
+		bergerak = true
+		local ukur = gui.AbsoluteSize
+		bulat.Position = UDim2.fromOffset(
+			math.clamp(posB.X + d.X, 0, ukur.X - 44),
+			math.clamp(posB.Y + d.Y, 0, ukur.Y - 44))
+	end
+end)
+local b2 = UIS.InputEnded:Connect(function(i)
+	if not (seretB and (i == seretB or i.UserInputType == Enum.UserInputType.MouseButton1)) then return end
+	seretB = nil
+	if not bergerak then return end
+	local ukur = gui.AbsoluteSize
+	local sisi = (bulat.Position.X.Offset + 22) < ukur.X / 2 and "kiri" or "kanan"
+	local y = math.clamp(bulat.Position.Y.Offset, 0, ukur.Y - 44)
+	tween(bulat, {Position = posisiSisi(sisi, y)})
+	simpan("_sys/bulat", {s = sisi, y = y})
+end)
+saatTutup(function()
+	b1:Disconnect()
+	b2:Disconnect()
+end)
+
 bulat.Activated:Connect(function()
+	if bergerak then return end -- baru selesai digeser, bukan ketukan
 	root.Visible = not root.Visible
 	if root.Visible then
 		skala.Scale = ukuran * 0.6
