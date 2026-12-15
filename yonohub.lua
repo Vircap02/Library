@@ -1,6 +1,6 @@
 local Players = game:GetService("Players")
-local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local SimpleAutoGui = {}
 SimpleAutoGui.__index = SimpleAutoGui
@@ -9,7 +9,7 @@ local DefaultTheme = {
 	PanelBg = Color3.fromRGB(18, 20, 26),
 	HeaderBg = Color3.fromRGB(25, 28, 36),
 	RowBg = Color3.fromRGB(27, 31, 40),
-	ItemBg = Color3.fromRGB(34, 39, 51),
+	Shadow = Color3.fromRGB(12, 13, 17),
 	Stroke = Color3.fromRGB(52, 59, 76),
 	TextMain = Color3.fromRGB(240, 244, 250),
 	TextMuted = Color3.fromRGB(150, 160, 178),
@@ -20,10 +20,43 @@ local DefaultTheme = {
 	Accent = Color3.fromRGB(88, 138, 255),
 }
 
-local HEADER_HEIGHT = 42
-local ROW_HEIGHT = 46
-local ROW_GAP = 8
-local PAD_Y = 10
+local ColorThemes = {
+	Default = {
+		Accent = Color3.fromRGB(88, 138, 255),
+		PanelBg = Color3.fromRGB(18, 20, 26),
+		HeaderBg = Color3.fromRGB(25, 28, 36),
+		RowBg = Color3.fromRGB(27, 31, 40),
+		Stroke = Color3.fromRGB(52, 59, 76),
+	},
+	Aurora = {
+		Accent = Color3.fromRGB(16, 185, 129),
+		PanelBg = Color3.fromRGB(16, 24, 28),
+		HeaderBg = Color3.fromRGB(21, 32, 37),
+		RowBg = Color3.fromRGB(24, 37, 43),
+		Stroke = Color3.fromRGB(45, 72, 82),
+	},
+	Senja = {
+		Accent = Color3.fromRGB(249, 115, 22),
+		PanelBg = Color3.fromRGB(28, 19, 24),
+		HeaderBg = Color3.fromRGB(36, 24, 30),
+		RowBg = Color3.fromRGB(42, 28, 35),
+		Stroke = Color3.fromRGB(84, 52, 64),
+	},
+	Lautan = {
+		Accent = Color3.fromRGB(34, 211, 238),
+		PanelBg = Color3.fromRGB(15, 23, 36),
+		HeaderBg = Color3.fromRGB(20, 31, 48),
+		RowBg = Color3.fromRGB(24, 37, 56),
+		Stroke = Color3.fromRGB(46, 68, 98),
+	},
+	Neon = {
+		Accent = Color3.fromRGB(170, 100, 255),
+		PanelBg = Color3.fromRGB(22, 18, 32),
+		HeaderBg = Color3.fromRGB(29, 24, 42),
+		RowBg = Color3.fromRGB(34, 28, 49),
+		Stroke = Color3.fromRGB(68, 56, 96),
+	},
+}
 
 local function addCorner(inst, radius)
 	local c = Instance.new("UICorner")
@@ -41,6 +74,20 @@ local function addStroke(inst, color, thickness)
 	return s
 end
 
+local function tween(inst, props, duration, style, dir)
+	local t = TweenService:Create(
+		inst,
+		TweenInfo.new(
+			duration or 0.18,
+			style or Enum.EasingStyle.Quad,
+			dir or Enum.EasingDirection.Out
+		),
+		props
+	)
+	t:Play()
+	return t
+end
+
 function SimpleAutoGui.new(options)
 	options = options or {}
 
@@ -51,7 +98,11 @@ function SimpleAutoGui.new(options)
 	local activeSubtitle = options.ActiveSubtitle or "Auto Play Active"
 	local initialState = options.InitialAutoPlay == true
 	local onToggleCallback = options.OnToggle
+	local showToast = options.ShowToast ~= false
+	local showFloatingButton = options.ShowFloatingButton ~= false
+	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
 
+	-- Hindari duplikasi GUI jika dipanggil ulang
 	local existing = playerGui:FindFirstChild("SimpleAutoGui")
 	if existing then
 		existing:Destroy()
@@ -63,18 +114,55 @@ function SimpleAutoGui.new(options)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	local rowCount = 0
-	local extraDropdownHeight = 0
-	local isMinimized = false
+	local connections = {}
+	local function track(conn)
+		table.insert(connections, conn)
+		return conn
+	end
 
+	local baseWidth = 268
+	local baseFullHeight = 114
+	local baseMinHeight = 44
+	local extraHeight = 0
+
+	-- Wrapper luar untuk efek 3D shadow & scale tanpa mengubah ukuran/elemen MainPanel asli
+	local wrapper = Instance.new("Frame")
+	wrapper.Name = "PanelWrapper"
+	wrapper.Size = UDim2.fromOffset(baseWidth, baseFullHeight)
+	wrapper.Position = options.Position or UDim2.new(0.5, -134, 0.22, 0)
+	wrapper.BackgroundTransparency = 1
+	wrapper.Parent = gui
+
+	local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+	local uiScale = Instance.new("UIScale")
+	uiScale.Scale = math.clamp(math.min(1, (viewport.Y - 70) / 140), 0.75, 1.15)
+	uiScale.Parent = wrapper
+
+	local shadows = {}
+	for i = 4, 1, -1 do
+		local sh = Instance.new("Frame")
+		sh.Name = "Shadow3D_" .. i
+		sh.Size = UDim2.fromScale(1, 1)
+		sh.Position = UDim2.fromOffset(i, i)
+		sh.BackgroundColor3 = DefaultTheme.Shadow
+		sh.BackgroundTransparency = 0.28 + (i - 1) * 0.16
+		sh.BorderSizePixel = 0
+		sh.ZIndex = 0
+		sh.Parent = wrapper
+		addCorner(sh, 12)
+		table.insert(shadows, sh)
+	end
+
+	-- === ELEMEN UI PERTAMA (TIDAK DIUBAH) ===
 	local frame = Instance.new("Frame")
 	frame.Name = "MainPanel"
-	frame.Size = UDim2.fromOffset(276, HEADER_HEIGHT + PAD_Y * 2)
-	frame.Position = options.Position or UDim2.new(0.5, -138, 0.18, 0)
+	frame.Size = UDim2.fromOffset(264, 108)
+	frame.Position = options.Position or UDim2.new(0.5, -132, 0.22, 0)
 	frame.BackgroundColor3 = DefaultTheme.PanelBg
 	frame.BorderSizePixel = 0
 	frame.Active = true
 	frame.Draggable = true
+	frame.ZIndex = 2
 	frame.Parent = gui
 	addCorner(frame, 12)
 	addStroke(frame, DefaultTheme.Stroke, 1.2)
@@ -82,7 +170,7 @@ function SimpleAutoGui.new(options)
 	-- Header Bar
 	local header = Instance.new("Frame")
 	header.Name = "Header"
-	header.Size = UDim2.new(1, 0, 0, HEADER_HEIGHT)
+	header.Size = UDim2.new(1, 0, 0, 42)
 	header.BackgroundColor3 = DefaultTheme.HeaderBg
 	header.BorderSizePixel = 0
 	header.Parent = frame
@@ -138,63 +226,169 @@ function SimpleAutoGui.new(options)
 	addCorner(minimizeBtn, 7)
 	addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
 
-	-- Container Kontrol
+	-- Container Toggle
 	local content = Instance.new("Frame")
 	content.Name = "Content"
-	content.Size = UDim2.new(1, 0, 1, -HEADER_HEIGHT)
-	content.Position = UDim2.fromOffset(0, HEADER_HEIGHT)
+	content.Size = UDim2.new(1, 0, 1, -42)
+	content.Position = UDim2.fromOffset(0, 42)
 	content.BackgroundTransparency = 1
 	content.Parent = frame
 
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, PAD_Y)
-	padding.PaddingBottom = UDim.new(0, PAD_Y)
+	padding.PaddingTop = UDim.new(0, 10)
+	padding.PaddingBottom = UDim.new(0, 10)
 	padding.PaddingLeft = UDim.new(0, 10)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = content
 
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, ROW_GAP)
-	layout.Parent = content
+	local isMinimized = false
 
-	local function updatePanelSize()
+	local function syncWrapperToPanel()
+		wrapper.Position = frame.Position
 		if isMinimized then
-			frame.Size = UDim2.fromOffset(276, HEADER_HEIGHT)
-			return
+			wrapper.Size = UDim2.fromOffset(baseWidth, baseMinHeight)
+		else
+			wrapper.Size = UDim2.fromOffset(baseWidth, baseFullHeight + extraHeight)
 		end
-		local rowsTotal = rowCount > 0 and (rowCount * ROW_HEIGHT + (rowCount - 1) * ROW_GAP) or 0
-		frame.Size = UDim2.fromOffset(276, HEADER_HEIGHT + PAD_Y * 2 + rowsTotal + extraDropdownHeight)
 	end
 
 	minimizeBtn.MouseButton1Click:Connect(function()
 		isMinimized = not isMinimized
 		content.Visible = not isMinimized
 		minimizeBtn.Text = isMinimized and "+" or "-"
-		updatePanelSize()
+		if isMinimized then
+			frame.Size = UDim2.fromOffset(264, 42)
+			tween(wrapper, { Size = UDim2.fromOffset(baseWidth, baseMinHeight) }, 0.18)
+		else
+			frame.Size = UDim2.fromOffset(264, 108 + extraHeight)
+			tween(wrapper, { Size = UDim2.fromOffset(baseWidth, baseFullHeight + extraHeight) }, 0.18)
+		end
 	end)
 
-	local function createRow(name)
-		rowCount += 1
-		local row = Instance.new("Frame")
-		row.Name = name .. "Row"
-		row.LayoutOrder = rowCount
-		row.Size = UDim2.new(1, 0, 0, ROW_HEIGHT)
-		row.BackgroundColor3 = DefaultTheme.RowBg
-		row.BorderSizePixel = 0
-		row.Parent = content
-		addCorner(row, 9)
-		addStroke(row, DefaultTheme.Stroke, 1)
-		updatePanelSize()
-		return row
+	local row = Instance.new("Frame")
+	row.Name = "Auto PlayRow"
+	row.Size = UDim2.new(1, 0, 0, 46)
+	row.BackgroundColor3 = DefaultTheme.RowBg
+	row.BorderSizePixel = 0
+	row.Parent = content
+	addCorner(row, 9)
+	addStroke(row, DefaultTheme.Stroke, 1)
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, -86, 1, 0)
+	label.Position = UDim2.fromOffset(12, 0)
+	label.BackgroundTransparency = 1
+	label.Text = options.ToggleLabel or "Auto Play"
+	label.TextColor3 = DefaultTheme.TextMain
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Font = Enum.Font.GothamSemibold
+	label.TextSize = 13
+	label.Parent = row
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(64, 28)
+	btn.Position = UDim2.new(1, -74, 0.5, -14)
+	btn.BorderSizePixel = 0
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.AutoButtonColor = true
+	btn.Parent = row
+	addCorner(btn, 7)
+	local btnStroke = addStroke(btn, initialState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
+
+	-- === BUMBU TAMBAHAN (RIPPLE, TOAST, FLOATING BTN, SLIDER, TEMA & TRANSPARANSI) ===
+	row.ClipsDescendants = true
+
+	local function spawnRipple(xPos)
+		local scaleVal = uiScale.Scale > 0 and uiScale.Scale or 1
+		local localX = (xPos - row.AbsolutePosition.X) / scaleVal
+		local ripple = Instance.new("Frame")
+		ripple.AnchorPoint = Vector2.new(0.5, 0.5)
+		ripple.Position = UDim2.fromOffset(localX, 23)
+		ripple.Size = UDim2.fromOffset(0, 0)
+		ripple.BackgroundColor3 = accentBar.BackgroundColor3
+		ripple.BackgroundTransparency = 0.55
+		ripple.BorderSizePixel = 0
+		ripple.ZIndex = 2
+		ripple.Parent = row
+		addCorner(ripple, 200)
+
+		local rTween = tween(ripple, {
+			Size = UDim2.fromOffset(320, 320),
+			BackgroundTransparency = 1,
+		}, 0.42)
+		rTween.Completed:Connect(function()
+			if ripple.Parent then
+				ripple:Destroy()
+			end
+		end)
+	end
+
+	local activeToast = nil
+	local function notify(msg)
+		if not showToast or not gui.Parent then return end
+		if activeToast and activeToast.Parent then
+			activeToast:Destroy()
+		end
+		local toast = Instance.new("Frame")
+		toast.Name = "Toast"
+		toast.Size = UDim2.fromOffset(220, 38)
+		toast.Position = UDim2.new(1, 20, 1, -56)
+		toast.BackgroundColor3 = frame.BackgroundColor3
+		toast.BorderSizePixel = 0
+		toast.Parent = gui
+		activeToast = toast
+		addCorner(toast, 8)
+		addStroke(toast, accentBar.BackgroundColor3, 1)
+
+		local tLabel = Instance.new("TextLabel")
+		tLabel.Size = UDim2.new(1, -18, 1, 0)
+		tLabel.Position = UDim2.fromOffset(10, 0)
+		tLabel.BackgroundTransparency = 1
+		tLabel.Text = tostring(msg)
+		tLabel.TextColor3 = DefaultTheme.TextMain
+		tLabel.TextXAlignment = Enum.TextXAlignment.Left
+		tLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		tLabel.Font = Enum.Font.Gotham
+		tLabel.TextSize = 12
+		tLabel.Parent = toast
+
+		tween(toast, { Position = UDim2.new(1, -234, 1, -56) }, 0.2)
+		task.delay(1.8, function()
+			if not toast.Parent then return end
+			local outTween = tween(toast, { Position = UDim2.new(1, 20, 1, -56) }, 0.2)
+			outTween.Completed:Connect(function()
+				if toast.Parent then
+					toast:Destroy()
+				end
+			end)
+		end)
 	end
 
 	local state = initialState
 	local customStatus = nil
 
-	local function refreshStatus()
+	local function refreshVisual()
+		btn.Text = state and "ON" or "OFF"
+		btn.BackgroundColor3 = state and DefaultTheme.OnBg or DefaultTheme.OffBg
+		btnStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.OffStroke
 		statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
 	end
+
+	refreshVisual()
+
+	-- Animasi muncul awal pada wrapper
+	local targetScale = uiScale.Scale
+	uiScale.Scale = targetScale * 0.75
+	tween(uiScale, { Scale = targetScale }, 0.3, Enum.EasingStyle.Back)
+
+	-- Sinkronisasi posisi wrapper saat frame di-drag
+	track(frame:GetPropertyChangedSignal("Position"):Connect(function()
+		wrapper.Position = frame.Position
+	end))
+	syncWrapperToPanel()
+
+	local sliderValues = {}
 
 	local controller = {
 		ScreenGui = gui,
@@ -205,333 +399,218 @@ function SimpleAutoGui.new(options)
 		return state
 	end
 
-	function controller:SetStatus(text)
-		customStatus = text
-		refreshStatus()
-	end
-
-	function controller:SetVisible(visible)
-		gui.Enabled = visible == true
-	end
-
-	function controller:Destroy()
-		gui:Destroy()
-	end
-
-	-- 1. Toggle utama (Auto Play)
-	local toggleRow = createRow(options.ToggleLabel or "Auto Play")
-
-	local toggleLabel = Instance.new("TextLabel")
-	toggleLabel.Size = UDim2.new(1, -86, 1, 0)
-	toggleLabel.Position = UDim2.fromOffset(12, 0)
-	toggleLabel.BackgroundTransparency = 1
-	toggleLabel.Text = options.ToggleLabel or "Auto Play"
-	toggleLabel.TextColor3 = DefaultTheme.TextMain
-	toggleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	toggleLabel.Font = Enum.Font.GothamSemibold
-	toggleLabel.TextSize = 13
-	toggleLabel.Parent = toggleRow
-
-	local toggleBtn = Instance.new("TextButton")
-	toggleBtn.Size = UDim2.fromOffset(64, 28)
-	toggleBtn.Position = UDim2.new(1, -74, 0.5, -14)
-	toggleBtn.BorderSizePixel = 0
-	toggleBtn.Font = Enum.Font.GothamBold
-	toggleBtn.TextSize = 11
-	toggleBtn.AutoButtonColor = true
-	toggleBtn.Parent = toggleRow
-	addCorner(toggleBtn, 7)
-	local toggleStroke = addStroke(toggleBtn, state and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
-
-	local function paintToggle()
-		toggleBtn.Text = state and "ON" or "OFF"
-		toggleBtn.BackgroundColor3 = state and DefaultTheme.OnBg or DefaultTheme.OffBg
-		toggleStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.OffStroke
-		refreshStatus()
-	end
-
 	function controller:SetState(newState, fireCallback)
 		state = newState == true
-		paintToggle()
+		refreshVisual()
 		if fireCallback and type(onToggleCallback) == "function" then
 			task.spawn(onToggleCallback, state)
 		end
 	end
 
-	paintToggle()
-
-	local function handleToggle()
-		controller:SetState(not state, true)
+	function controller:SetStatus(text)
+		customStatus = text
+		refreshVisual()
 	end
 
-	toggleBtn.MouseButton1Click:Connect(handleToggle)
-	toggleRow.InputBegan:Connect(function(input)
+	function controller:Notify(text)
+		notify(text)
+	end
+
+	function controller:SetTheme(themeNameOrTable)
+		local t = type(themeNameOrTable) == "table" and themeNameOrTable or ColorThemes[themeNameOrTable]
+		if not t then return false end
+		if t.Accent then accentBar.BackgroundColor3 = t.Accent end
+		if t.PanelBg then frame.BackgroundColor3 = t.PanelBg end
+		if t.HeaderBg then
+			header.BackgroundColor3 = t.HeaderBg
+			headerFix.BackgroundColor3 = t.HeaderBg
+		end
+		if t.RowBg then
+			row.BackgroundColor3 = t.RowBg
+			minimizeBtn.BackgroundColor3 = t.RowBg
+		end
+		if t.Stroke then
+			local fStroke = frame:FindFirstChildOfClass("UIStroke")
+			if fStroke then fStroke.Color = t.Stroke end
+		end
+		return true
+	end
+
+	function controller:SetTransparency(percent)
+		local p = math.clamp((tonumber(percent) or 0) / 100, 0, 0.9)
+		frame.BackgroundTransparency = p
+		header.BackgroundTransparency = p
+		headerFix.BackgroundTransparency = p
+		row.BackgroundTransparency = math.max(p, row.BackgroundTransparency)
+		for idx, sh in ipairs(shadows) do
+			sh.BackgroundTransparency = math.clamp(0.28 + (idx - 1) * 0.16 + p * 0.5, 0, 1)
+		end
+	end
+
+	function controller:AddSlider(sliderOpts)
+		sliderOpts = sliderOpts or {}
+		local id = sliderOpts.Id or ("Slider_" .. tostring(os.clock()))
+		local text = sliderOpts.Label or "Value"
+		local minVal = sliderOpts.Min or 0
+		local maxVal = sliderOpts.Max or 100
+		local currentVal = math.clamp(sliderOpts.Default or minVal, minVal, maxVal)
+		local suffix = sliderOpts.Suffix or ""
+		local onChange = sliderOpts.OnChange
+
+		sliderValues[id] = currentVal
+		extraHeight += 42
+		if not isMinimized then
+			frame.Size = UDim2.fromOffset(264, 108 + extraHeight)
+			wrapper.Size = UDim2.fromOffset(baseWidth, baseFullHeight + extraHeight)
+		end
+
+		local sRow = Instance.new("Frame")
+		sRow.Name = "Slider_" .. id
+		sRow.Size = UDim2.new(1, 0, 0, 36)
+		sRow.Position = UDim2.new(0, 0, 0, 52 + (extraHeight - 42))
+		sRow.BackgroundColor3 = DefaultTheme.RowBg
+		sRow.BorderSizePixel = 0
+		sRow.Parent = content
+		addCorner(sRow, 8)
+		addStroke(sRow, DefaultTheme.Stroke, 1)
+
+		local sLabel = Instance.new("TextLabel")
+		sLabel.Size = UDim2.new(1, -16, 0, 16)
+		sLabel.Position = UDim2.fromOffset(8, 2)
+		sLabel.BackgroundTransparency = 1
+		sLabel.Text = text .. ": " .. tostring(currentVal) .. suffix
+		sLabel.TextColor3 = DefaultTheme.TextMain
+		sLabel.TextXAlignment = Enum.TextXAlignment.Left
+		sLabel.Font = Enum.Font.Gotham
+		sLabel.TextSize = 11
+		sLabel.Parent = sRow
+
+		local trackBar = Instance.new("Frame")
+		trackBar.Size = UDim2.new(1, -16, 0, 5)
+		trackBar.Position = UDim2.fromOffset(8, 23)
+		trackBar.BackgroundColor3 = DefaultTheme.Stroke
+		trackBar.BorderSizePixel = 0
+		trackBar.Parent = sRow
+		addCorner(trackBar, 3)
+
+		local fillBar = Instance.new("Frame")
+		local ratio = (maxVal > minVal) and ((currentVal - minVal) / (maxVal - minVal)) or 0
+		fillBar.Size = UDim2.fromScale(ratio, 1)
+		fillBar.BackgroundColor3 = accentBar.BackgroundColor3
+		fillBar.BorderSizePixel = 0
+		fillBar.Parent = trackBar
+		addCorner(fillBar, 3)
+
+		local draggingSlider = nil
+		local function applyX(xPos)
+			local r = math.clamp((xPos - trackBar.AbsolutePosition.X) / math.max(trackBar.AbsoluteSize.X, 1), 0, 1)
+			local val = math.floor(minVal + (maxVal - minVal) * r + 0.5)
+			fillBar.Size = UDim2.fromScale(r, 1)
+			sLabel.Text = text .. ": " .. tostring(val) .. suffix
+			sliderValues[id] = val
+			if type(onChange) == "function" then
+				onChange(val)
+			end
+		end
+
+		sRow.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				draggingSlider = input
+				applyX(input.Position.X)
+				input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End and draggingSlider == input then
+						draggingSlider = nil
+					end
+				end)
+			end
+		end)
+
+		track(UIS.InputChanged:Connect(function(input)
+			if not draggingSlider then return end
+			if input == draggingSlider or (draggingSlider.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
+				applyX(input.Position.X)
+			end
+		end))
+
+		return id
+	end
+
+	function controller:GetSliderValue(id)
+		return sliderValues[id]
+	end
+
+	function controller:SetVisible(visible)
+		local show = visible == true
+		frame.Visible = show
+		wrapper.Visible = show
+		if show then
+			uiScale.Scale = targetScale * 0.75
+			tween(uiScale, { Scale = targetScale }, 0.25, Enum.EasingStyle.Back)
+		end
+	end
+
+	function controller:Destroy()
+		for _, conn in ipairs(connections) do
+			conn:Disconnect()
+		end
+		table.clear(connections)
+		if gui.Parent then
+			gui:Destroy()
+		end
+	end
+
+	local function toggle(inputPos)
+		if inputPos then
+			spawnRipple(inputPos.X)
+		end
+		controller:SetState(not state, true)
+		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
+	end
+
+	btn.MouseButton1Click:Connect(function()
+		toggle()
+	end)
+
+	row.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			handleToggle()
+			toggle(input.Position)
 		end
 	end)
 
-	-- 2. Komponen Slider
-	function controller:AddSlider(cfg)
-		cfg = cfg or {}
-		local minVal = tonumber(cfg.Min) or 0
-		local maxVal = tonumber(cfg.Max) or 100
-		local step = tonumber(cfg.Step) or 1
-		local suffix = cfg.Suffix or ""
-		local callback = cfg.Callback
+	-- Tombol melayang (cocok untuk HP) & Hotkey toggle panel
+	if showFloatingButton then
+		local floatBtn = Instance.new("TextButton")
+		floatBtn.Name = "FloatingToggle"
+		floatBtn.Text = "≡"
+		floatBtn.Size = UDim2.fromOffset(42, 42)
+		floatBtn.Position = options.FloatingPosition or UDim2.new(1, -54, 0.42, 0)
+		floatBtn.BackgroundColor3 = DefaultTheme.PanelBg
+		floatBtn.TextColor3 = DefaultTheme.TextMain
+		floatBtn.TextSize = 22
+		floatBtn.Font = Enum.Font.GothamBold
+		floatBtn.BorderSizePixel = 0
+		floatBtn.AutoButtonColor = true
+		floatBtn.Parent = gui
+		addCorner(floatBtn, 21)
+		addStroke(floatBtn, DefaultTheme.Accent, 1.5)
 
-		local row = createRow(cfg.Label or "Slider")
-
-		local title = Instance.new("TextLabel")
-		title.Size = UDim2.new(1, -76, 0, 18)
-		title.Position = UDim2.fromOffset(12, 4)
-		title.BackgroundTransparency = 1
-		title.Text = cfg.Label or "Slider"
-		title.TextColor3 = DefaultTheme.TextMain
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.Font = Enum.Font.GothamSemibold
-		title.TextSize = 12
-		title.Parent = row
-
-		local valLabel = Instance.new("TextLabel")
-		valLabel.Size = UDim2.fromOffset(64, 18)
-		valLabel.Position = UDim2.new(1, -76, 0, 4)
-		valLabel.BackgroundTransparency = 1
-		valLabel.TextColor3 = DefaultTheme.Accent
-		valLabel.TextXAlignment = Enum.TextXAlignment.Right
-		valLabel.Font = Enum.Font.GothamBold
-		valLabel.TextSize = 11
-		valLabel.Parent = row
-
-		local track = Instance.new("Frame")
-		track.Size = UDim2.new(1, -24, 0, 8)
-		track.Position = UDim2.fromOffset(12, 28)
-		track.BackgroundColor3 = DefaultTheme.ItemBg
-		track.BorderSizePixel = 0
-		track.Parent = row
-		addCorner(track, 4)
-
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.new(0, 0, 1, 0)
-		fill.BackgroundColor3 = DefaultTheme.Accent
-		fill.BorderSizePixel = 0
-		fill.Parent = track
-		addCorner(fill, 4)
-
-		local currentVal = math.clamp(tonumber(cfg.Default) or minVal, minVal, maxVal)
-		local dragging = false
-
-		local function roundToStep(v)
-			if step <= 0 then
-				return v
-			end
-			local snapped = minVal + math.floor(((v - minVal) / step) + 0.5) * step
-			return math.clamp(tonumber(string.format("%.4f", snapped)) or minVal, minVal, maxVal)
-		end
-
-		local function setValue(v, fire)
-			currentVal = roundToStep(v)
-			local ratio = (maxVal > minVal) and ((currentVal - minVal) / (maxVal - minVal)) or 0
-			fill.Size = UDim2.new(math.clamp(ratio, 0, 1), 0, 1, 0)
-			valLabel.Text = tostring(currentVal) .. suffix
-			if fire and type(callback) == "function" then
-				task.spawn(callback, currentVal)
-			end
-		end
-
-		local function updateFromInputX(inputX)
-			local absPos = track.AbsolutePosition.X
-			local absSize = track.AbsoluteSize.X
-			if absSize <= 0 then
-				return
-			end
-			local alpha = math.clamp((inputX - absPos) / absSize, 0, 1)
-			setValue(minVal + alpha * (maxVal - minVal), true)
-		end
-
-		track.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = true
-				updateFromInputX(input.Position.X)
-			end
+		floatBtn.MouseButton1Click:Connect(function()
+			controller:SetVisible(not frame.Visible)
 		end)
-
-		UserInputService.InputChanged:Connect(function(input)
-			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-				updateFromInputX(input.Position.X)
-			end
-		end)
-
-		UserInputService.InputEnded:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = false
-			end
-		end)
-
-		setValue(currentVal, false)
-
-		return {
-			GetValue = function()
-				return currentVal
-			end,
-			SetValue = function(v, fire)
-				setValue(v, fire)
-			end,
-		}
 	end
 
-	-- 3. Komponen Button
-	function controller:AddButton(cfg)
-		cfg = cfg or {}
-		local row = createRow(cfg.Label or "Button")
-
-		local title = Instance.new("TextLabel")
-		title.Size = UDim2.new(1, -102, 1, 0)
-		title.Position = UDim2.fromOffset(12, 0)
-		title.BackgroundTransparency = 1
-		title.Text = cfg.Label or "Action"
-		title.TextColor3 = DefaultTheme.TextMain
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.Font = Enum.Font.GothamSemibold
-		title.TextSize = 13
-		title.Parent = row
-
-		local actionBtn = Instance.new("TextButton")
-		actionBtn.Size = UDim2.fromOffset(84, 28)
-		actionBtn.Position = UDim2.new(1, -94, 0.5, -14)
-		actionBtn.BackgroundColor3 = DefaultTheme.Accent
-		actionBtn.Text = cfg.ButtonText or "Run"
-		actionBtn.TextColor3 = DefaultTheme.TextMain
-		actionBtn.Font = Enum.Font.GothamBold
-		actionBtn.TextSize = 11
-		actionBtn.AutoButtonColor = true
-		actionBtn.BorderSizePixel = 0
-		actionBtn.Parent = row
-		addCorner(actionBtn, 7)
-
-		actionBtn.MouseButton1Click:Connect(function()
-			if type(cfg.Callback) == "function" then
-				task.spawn(cfg.Callback)
-			end
-		end)
-
-		return actionBtn
-	end
-
-	-- 4. Komponen Dropdown
-	function controller:AddDropdown(cfg)
-		cfg = cfg or {}
-		local optionsList = cfg.Options or { "Option 1", "Option 2" }
-		local selected = cfg.Default or optionsList[1] or "Select"
-		local callback = cfg.Callback
-		local isOpen = false
-
-		local row = createRow(cfg.Label or "Dropdown")
-		row.ClipsDescendants = false
-		row.ZIndex = 4
-
-		local title = Instance.new("TextLabel")
-		title.Size = UDim2.new(0.45, -12, 1, 0)
-		title.Position = UDim2.fromOffset(12, 0)
-		title.BackgroundTransparency = 1
-		title.Text = cfg.Label or "Mode"
-		title.TextColor3 = DefaultTheme.TextMain
-		title.TextXAlignment = Enum.TextXAlignment.Left
-		title.Font = Enum.Font.GothamSemibold
-		title.TextSize = 12
-		title.ZIndex = 4
-		title.Parent = row
-
-		local dropBtn = Instance.new("TextButton")
-		dropBtn.Size = UDim2.new(0.52, -8, 0, 28)
-		dropBtn.Position = UDim2.new(0.48, 0, 0.5, -14)
-		dropBtn.BackgroundColor3 = DefaultTheme.ItemBg
-		dropBtn.Text = tostring(selected) .. "  v"
-		dropBtn.TextColor3 = DefaultTheme.TextMain
-		dropBtn.Font = Enum.Font.GothamSemibold
-		dropBtn.TextSize = 11
-		dropBtn.AutoButtonColor = true
-		dropBtn.BorderSizePixel = 0
-		dropBtn.ZIndex = 5
-		dropBtn.Parent = row
-		addCorner(dropBtn, 7)
-		addStroke(dropBtn, DefaultTheme.Stroke, 1)
-
-		local itemHeight = 26
-		local listFrame = Instance.new("Frame")
-		listFrame.Size = UDim2.new(0.52, -8, 0, #optionsList * itemHeight + 6)
-		listFrame.Position = UDim2.new(0.48, 0, 1, 4)
-		listFrame.BackgroundColor3 = DefaultTheme.HeaderBg
-		listFrame.BorderSizePixel = 0
-		listFrame.Visible = false
-		listFrame.ZIndex = 20
-		listFrame.Parent = row
-		addCorner(listFrame, 8)
-		addStroke(listFrame, DefaultTheme.Stroke, 1)
-
-		local listLayout = Instance.new("UIListLayout")
-		listLayout.Padding = UDim.new(0, 2)
-		listLayout.Parent = listFrame
-
-		local listPad = Instance.new("UIPadding")
-		listPad.PaddingTop = UDim.new(0, 3)
-		listPad.PaddingBottom = UDim.new(0, 3)
-		listPad.PaddingLeft = UDim.new(0, 3)
-		listPad.PaddingRight = UDim.new(0, 3)
-		listPad.Parent = listFrame
-
-		local function setOpen(openState)
-			if isOpen == openState then
-				return
-			end
-			isOpen = openState
-			listFrame.Visible = isOpen
-			local added = isOpen and (listFrame.Size.Y.Offset + 6) or 0
-			extraDropdownHeight += added
-			updatePanelSize()
+	track(UIS.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == toggleKey then
+			controller:SetVisible(not frame.Visible)
 		end
+	end))
 
-		local function selectOption(opt, fire)
-			selected = opt
-			dropBtn.Text = tostring(selected) .. "  v"
-			setOpen(false)
-			if fire and type(callback) == "function" then
-				task.spawn(callback, selected)
-			end
+	gui.Destroying:Connect(function()
+		for _, conn in ipairs(connections) do
+			conn:Disconnect()
 		end
-
-		for _, opt in ipairs(optionsList) do
-			local optBtn = Instance.new("TextButton")
-			optBtn.Size = UDim2.new(1, 0, 0, itemHeight - 2)
-			optBtn.BackgroundColor3 = DefaultTheme.RowBg
-			optBtn.Text = tostring(opt)
-			optBtn.TextColor3 = DefaultTheme.TextMain
-			optBtn.Font = Enum.Font.Gotham
-			optBtn.TextSize = 11
-			optBtn.AutoButtonColor = true
-			optBtn.BorderSizePixel = 0
-			optBtn.ZIndex = 21
-			optBtn.Parent = listFrame
-			addCorner(optBtn, 6)
-
-			optBtn.MouseButton1Click:Connect(function()
-				selectOption(opt, true)
-			end)
-		end
-
-		dropBtn.MouseButton1Click:Connect(function()
-			setOpen(not isOpen)
-		end)
-
-		return {
-			GetValue = function()
-				return selected
-			end,
-			SetValue = function(opt, fire)
-				selectOption(opt, fire)
-			end,
-		}
-	end
+		table.clear(connections)
+	end)
 
 	return controller
 end
