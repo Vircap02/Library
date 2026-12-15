@@ -239,7 +239,6 @@ local function computeDevicePanelSize(vp, scaleVal, minW, maxW, minH, maxH)
 	return finalW, finalH
 end
 
--- Wadah ripple khusus agar row luar tidak memotong garis tepi atas/kiri/kanan maupun 3D lip
 local function createRippleClip(parent)
 	local clip = Instance.new("Frame")
 	clip.Name = "RippleClip"
@@ -254,7 +253,6 @@ local function createRippleClip(parent)
 	return clip
 end
 
--- Pembuat tombol toggle dengan efek 3D tipis di bagian bawah, garis tepi jelas, dan teks terang di atas
 local function createSlim3DToggleButton(parent, width, height, pos)
 	local lip = Instance.new("Frame")
 	lip.Name = "Button3DLip"
@@ -319,7 +317,8 @@ function SimpleAutoGui.new(options)
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
 	local autoFitHeight = options.AutoFitHeight == true
 	local sideLightsEnabled = options.SideLights ~= false
-	local antiAfkEnabled = options.AntiAFK == true
+	-- Anti-AFK selalu aktif otomatis tanpa tombol toggle
+	local antiAfkEnabled = true
 	local lowGfxEnabled = options.LowGraphics == true
 	local currentFpsCap = tonumber(options.FpsCap) or 0
 
@@ -336,9 +335,6 @@ function SimpleAutoGui.new(options)
 		end
 		if type(savedData.ShowLiveStats) == "boolean" then
 			showLiveStats = savedData.ShowLiveStats
-		end
-		if type(savedData.AntiAFK) == "boolean" then
-			antiAfkEnabled = savedData.AntiAFK
 		end
 		if type(savedData.LowGraphics) == "boolean" then
 			lowGfxEnabled = savedData.LowGraphics
@@ -386,7 +382,8 @@ function SimpleAutoGui.new(options)
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	local mainContentHeight = 46 + 6 + 42
+	-- Tinggi konten tab Main: row Auto Play (46) + gap (6) + note Anti-AFK (26)
+	local mainContentHeight = 46 + 6 + 26
 	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
 	local manualResizeActive = false
@@ -825,7 +822,7 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	-- === ISI TAB 1: AUTO PLAY ROW + ANTI-AFK ROW ===
+	-- === ISI TAB 1: AUTO PLAY ROW + NOTE ANTI-AFK OTOMATIS ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, -6, 0, 46)
@@ -865,43 +862,40 @@ function SimpleAutoGui.new(options)
 
 	local btn, btnStroke, btnLip = createSlim3DToggleButton(row, 64, 26, UDim2.new(1, -74, 0.5, -14))
 
-	local antiAfkRow = Instance.new("Frame")
-	antiAfkRow.Name = "AntiAfkRow"
-	antiAfkRow.Size = UDim2.new(1, -6, 0, 42)
-	antiAfkRow.Position = UDim2.fromOffset(0, 52)
-	antiAfkRow.BackgroundColor3 = DefaultTheme.RowBg
-	antiAfkRow.BorderSizePixel = 0
-	antiAfkRow.ClipsDescendants = false
-	antiAfkRow.ZIndex = 4
-	antiAfkRow.Parent = mainPage
-	addCorner(antiAfkRow, 9)
-	local antiAfkRowStroke = addStroke(antiAfkRow, lightenColor(DefaultTheme.Stroke, 0.2), 1.2)
-	table.insert(rowStrokesList, antiAfkRowStroke)
-	local antiAfkRippleClip = createRippleClip(antiAfkRow)
+	local antiAfkNoteRow = Instance.new("Frame")
+	antiAfkNoteRow.Name = "AntiAfkNote"
+	antiAfkNoteRow.Size = UDim2.new(1, -6, 0, 26)
+	antiAfkNoteRow.Position = UDim2.fromOffset(0, 52)
+	antiAfkNoteRow.BackgroundColor3 = DefaultTheme.RowBg
+	antiAfkNoteRow.BorderSizePixel = 0
+	antiAfkNoteRow.ZIndex = 4
+	antiAfkNoteRow.Parent = mainPage
+	addCorner(antiAfkNoteRow, 8)
+	local antiAfkNoteStroke = addStroke(antiAfkNoteRow, lightenColor(DefaultTheme.Stroke, 0.2), 1.2)
+	table.insert(rowStrokesList, antiAfkNoteStroke)
 
-	local antiAfkGlow = Instance.new("Frame")
-	antiAfkGlow.Size = UDim2.new(0, 3, 1, -10)
-	antiAfkGlow.Position = UDim2.fromOffset(4, 5)
-	antiAfkGlow.BackgroundColor3 = lightenColor(DefaultTheme.Accent, 0.32)
-	antiAfkGlow.BackgroundTransparency = antiAfkEnabled and 0.15 or 1
-	antiAfkGlow.BorderSizePixel = 0
-	antiAfkGlow.ZIndex = 5
-	antiAfkGlow.Parent = antiAfkRow
-	addCorner(antiAfkGlow, 2)
+	local antiAfkNoteAccent = Instance.new("Frame")
+	antiAfkNoteAccent.Size = UDim2.new(0, 3, 1, -10)
+	antiAfkNoteAccent.Position = UDim2.fromOffset(4, 5)
+	antiAfkNoteAccent.BackgroundColor3 = DefaultTheme.Accent
+	antiAfkNoteAccent.BackgroundTransparency = 0.25
+	antiAfkNoteAccent.BorderSizePixel = 0
+	antiAfkNoteAccent.ZIndex = 5
+	antiAfkNoteAccent.Parent = antiAfkNoteRow
+	addCorner(antiAfkNoteAccent, 2)
 
-	local antiAfkLabel = Instance.new("TextLabel")
-	antiAfkLabel.Size = UDim2.new(1, -94, 1, 0)
-	antiAfkLabel.Position = UDim2.fromOffset(13, 0)
-	antiAfkLabel.BackgroundTransparency = 1
-	antiAfkLabel.Text = "Anti-AFK (Keep Alive)"
-	antiAfkLabel.TextColor3 = DefaultTheme.TextMain
-	antiAfkLabel.TextXAlignment = Enum.TextXAlignment.Left
-	antiAfkLabel.Font = Enum.Font.GothamSemibold
-	antiAfkLabel.TextSize = 12
-	antiAfkLabel.ZIndex = 5
-	antiAfkLabel.Parent = antiAfkRow
-
-	local antiAfkBtn, antiAfkBtnStroke, antiAfkBtnLip = createSlim3DToggleButton(antiAfkRow, 64, 24, UDim2.new(1, -74, 0.5, -13))
+	local antiAfkNoteLabel = Instance.new("TextLabel")
+	antiAfkNoteLabel.Size = UDim2.new(1, -18, 1, 0)
+	antiAfkNoteLabel.Position = UDim2.fromOffset(12, 0)
+	antiAfkNoteLabel.BackgroundTransparency = 1
+	antiAfkNoteLabel.Text = "Note: Anti-AFK aktif otomatis"
+	antiAfkNoteLabel.TextColor3 = DefaultTheme.TextMuted
+	antiAfkNoteLabel.TextXAlignment = Enum.TextXAlignment.Left
+	antiAfkNoteLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	antiAfkNoteLabel.Font = Enum.Font.GothamMedium
+	antiAfkNoteLabel.TextSize = 10
+	antiAfkNoteLabel.ZIndex = 5
+	antiAfkNoteLabel.Parent = antiAfkNoteRow
 
 	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
@@ -1325,6 +1319,7 @@ function SimpleAutoGui.new(options)
 		})
 		leftSideLight.BackgroundColor3 = currentAccentColor
 		rightSideLight.BackgroundColor3 = currentAccentColor
+		antiAfkNoteAccent.BackgroundColor3 = currentAccentColor
 	end
 
 	local function applySideLightsVisibility()
@@ -1612,7 +1607,6 @@ function SimpleAutoGui.new(options)
 			ShowFloatingButton = showFloatingButton,
 			SideLights = sideLightsEnabled,
 			ShowLiveStats = showLiveStats,
-			AntiAFK = antiAfkEnabled,
 			LowGraphics = lowGfxEnabled,
 			FpsCap = currentFpsCap,
 			PosXScale = savePositionEnabled and root.Position.X.Scale or nil,
@@ -1665,25 +1659,6 @@ function SimpleAutoGui.new(options)
 		getActive = function() return state end,
 	})
 
-	table.insert(toggleStyleEntries, {
-		btn = antiAfkBtn,
-		stroke = antiAfkBtnStroke,
-		lip = antiAfkBtnLip,
-		rowStroke = antiAfkRowStroke,
-		glowStrip = antiAfkGlow,
-		onText = "ON",
-		offText = "OFF",
-		getActive = function() return antiAfkEnabled end,
-	})
-
-	local function refreshAntiAfkVisual()
-		for _, entry in ipairs(toggleStyleEntries) do
-			if entry.btn == antiAfkBtn then
-				styleToggleState(entry, antiAfkEnabled)
-			end
-		end
-	end
-
 	local function refreshVisual()
 		for _, entry in ipairs(toggleStyleEntries) do
 			if entry.btn == btn then
@@ -1705,7 +1680,6 @@ function SimpleAutoGui.new(options)
 	end
 
 	refreshVisual()
-	refreshAntiAfkVisual()
 	refreshFpsButtonText()
 	applyLowGraphics(lowGfxEnabled)
 	if currentFpsCap > 0 then
@@ -1751,13 +1725,10 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	function controller:SetAntiAFK(enabled, shouldSave)
+	function controller:SetAntiAFK(enabled)
 		antiAfkEnabled = enabled == true
-		refreshAntiAfkVisual()
+		antiAfkNoteLabel.Text = antiAfkEnabled and "Note: Anti-AFK aktif otomatis" or "Note: Anti-AFK nonaktif"
 		refreshVisual()
-		if shouldSave ~= false then
-			saveSettingsNow()
-		end
 	end
 
 	function controller:GetAntiAFK()
@@ -1880,7 +1851,7 @@ function SimpleAutoGui.new(options)
 		if themeData.RowBg then
 			currentRowBgColor = themeData.RowBg
 			row.BackgroundColor3 = themeData.RowBg
-			antiAfkRow.BackgroundColor3 = themeData.RowBg
+			antiAfkNoteRow.BackgroundColor3 = themeData.RowBg
 			themeCard.BackgroundColor3 = themeData.RowBg
 			opacityCard.BackgroundColor3 = themeData.RowBg
 			miscCard.BackgroundColor3 = themeData.RowBg
@@ -1923,7 +1894,6 @@ function SimpleAutoGui.new(options)
 		refreshSideLightColors()
 		refreshAllToggleThemes()
 		refreshVisual()
-		refreshAntiAfkVisual()
 		refreshTabVisual()
 		refreshChipVisual()
 		if shouldSave ~= false then
@@ -1954,7 +1924,7 @@ function SimpleAutoGui.new(options)
 		headerBar.BackgroundTransparency = p
 		headerFix.BackgroundTransparency = p
 		row.BackgroundTransparency = math.max(p, row.BackgroundTransparency)
-		antiAfkRow.BackgroundTransparency = math.max(p, antiAfkRow.BackgroundTransparency)
+		antiAfkNoteRow.BackgroundTransparency = math.max(p, antiAfkNoteRow.BackgroundTransparency)
 		themeCard.BackgroundTransparency = math.max(p, themeCard.BackgroundTransparency)
 		opacityCard.BackgroundTransparency = math.max(p, opacityCard.BackgroundTransparency)
 		miscCard.BackgroundTransparency = math.max(p, miscCard.BackgroundTransparency)
@@ -2076,7 +2046,6 @@ function SimpleAutoGui.new(options)
 	end
 
 	table.insert(activeGlowStrips, { strip = mainGlowStrip, getActive = function() return state end })
-	table.insert(activeGlowStrips, { strip = antiAfkGlow, getActive = function() return antiAfkEnabled end })
 
 	function controller:GetToggleValue(id)
 		return extraToggleStates[id]
@@ -2469,13 +2438,6 @@ function SimpleAutoGui.new(options)
 		spawnRipple(mainRippleClip, xPos)
 		controller:SetState(not state, true)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
-	end)
-
-	bindSafeTap(antiAfkRow, antiAfkBtn, function(xPos)
-		bounceButton(antiAfkBtn, 0.84, antiAfkBtnLip)
-		spawnRipple(antiAfkRippleClip, xPos)
-		controller:SetAntiAFK(not antiAfkEnabled, true)
-		notify("Anti-AFK: " .. (antiAfkEnabled and "ON" or "OFF"))
 	end)
 
 	local dragging, dragStart, startPos
