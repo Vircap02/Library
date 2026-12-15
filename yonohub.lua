@@ -103,6 +103,7 @@ local function bounceButton(btn, downScale)
 	tween(scaleInst, { Scale = 1 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 end
 
+-- === SAVE / LOAD SETTINGS (FILE EXECUTOR + FALLBACK MEMORY) ===
 local function getEnvTable()
 	if type(getgenv) == "function" then
 		local ok, env = pcall(getgenv)
@@ -171,6 +172,7 @@ function SimpleAutoGui.new(options)
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
 	local saveThemeEnabled = options.SaveTheme ~= false
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
+	local autoFitHeight = options.AutoFitHeight ~= false
 
 	local savedData = saveThemeEnabled and loadSavedSettings(saveKey) or nil
 	if savedData then
@@ -201,23 +203,45 @@ function SimpleAutoGui.new(options)
 
 	local minWidth = 240
 	local maxWidth = 560
-	local minExpandedHeight = 205
-	local maxExpandedHeight = 640
+	local minExpandedHeight = options.MinHeight or 185
+	local maxExpandedHeight = options.MaxHeight or 640
 
-	local panelWidth = options.Width or 264
+	local panelWidth = math.clamp(options.Width or 264, minWidth, maxWidth)
+	local headerHeight = 42
 	local tabBarHeight = 28
-	local baseFullHeight = 108 + tabBarHeight + 6
-	local baseMinHeight = 42
-	local profileHeight = showProfile and 48 or 0
-	local extraHeight = 0
+	local contentPadTop = 8
+	local contentPadBottom = 8
+	local profileHeight = showProfile and 46 or 0
+	local baseMinHeight = headerHeight
 
-	local function getDefaultExpandedHeight()
-		return math.clamp(baseFullHeight + profileHeight + extraHeight, minExpandedHeight, maxExpandedHeight)
+	local mainContentHeight = 46 -- AutoPlayRow awal
+	local settingContentHeight = 82 + 6 + 38 + 6 + 38 -- ThemeCard + gap + OpacityCard + gap + MiscCard
+	local activeTabIndex = 1
+	local manualResizeActive = false
+
+	local function computeFittedHeight()
+		local activePageHeight = (activeTabIndex == 2) and settingContentHeight or mainContentHeight
+		local total = headerHeight
+			+ contentPadTop
+			+ tabBarHeight
+			+ 6
+			+ activePageHeight
+			+ profileHeight
+			+ contentPadBottom
+		return math.clamp(total, minExpandedHeight, maxExpandedHeight)
 	end
 
-	local currentExpandedHeight = options.Height or getDefaultExpandedHeight()
-	panelWidth = math.clamp(panelWidth, minWidth, maxWidth)
+	local currentExpandedHeight = options.Height or computeFittedHeight()
 	currentExpandedHeight = math.clamp(currentExpandedHeight, minExpandedHeight, maxExpandedHeight)
+
+	local isMinimized = false
+
+	local function syncPanelHeight(forceFit)
+		if autoFitHeight and (forceFit or not manualResizeActive) then
+			currentExpandedHeight = computeFittedHeight()
+		end
+		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
+	end
 
 	local root = Instance.new("Frame")
 	root.Name = "RootPanel"
@@ -261,7 +285,7 @@ function SimpleAutoGui.new(options)
 	-- Header Bar (42px)
 	local headerBar = Instance.new("Frame")
 	headerBar.Name = "Header"
-	headerBar.Size = UDim2.new(1, 0, 0, 42)
+	headerBar.Size = UDim2.new(1, 0, 0, headerHeight)
 	headerBar.BackgroundColor3 = DefaultTheme.HeaderBg
 	headerBar.BorderSizePixel = 0
 	headerBar.Active = true
@@ -327,15 +351,15 @@ function SimpleAutoGui.new(options)
 	-- Container Utama di bawah Header
 	local content = Instance.new("Frame")
 	content.Name = "Content"
-	content.Size = UDim2.new(1, 0, 1, -42)
-	content.Position = UDim2.fromOffset(0, 42)
+	content.Size = UDim2.new(1, 0, 1, -headerHeight)
+	content.Position = UDim2.fromOffset(0, headerHeight)
 	content.BackgroundTransparency = 1
 	content.ZIndex = 2
 	content.Parent = frame
 
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 8)
-	padding.PaddingBottom = UDim.new(0, 8)
+	padding.PaddingTop = UDim.new(0, contentPadTop)
+	padding.PaddingBottom = UDim.new(0, contentPadBottom)
 	padding.PaddingLeft = UDim.new(0, 10)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = content
@@ -377,10 +401,12 @@ function SimpleAutoGui.new(options)
 	local mainTabBtn = makeTabButton(mainTabName, 1)
 	local settingTabBtn = makeTabButton(settingTabName, 2)
 
+	local pageOffsetBottom = tabBarHeight + 6 + (showProfile and (profileHeight + 4) or 0)
+
 	-- Halaman Tab 1 (Main)
 	local mainPage = Instance.new("ScrollingFrame")
 	mainPage.Name = "MainPage"
-	mainPage.Size = UDim2.new(1, 0, 1, -(tabBarHeight + 6 + profileHeight))
+	mainPage.Size = UDim2.new(1, 0, 1, -pageOffsetBottom)
 	mainPage.Position = UDim2.fromOffset(0, tabBarHeight + 6)
 	mainPage.BackgroundTransparency = 1
 	mainPage.BorderSizePixel = 0
@@ -393,7 +419,7 @@ function SimpleAutoGui.new(options)
 	-- Halaman Tab 2 (Setting)
 	local settingPage = Instance.new("ScrollingFrame")
 	settingPage.Name = "SettingPage"
-	settingPage.Size = UDim2.new(1, 0, 1, -(tabBarHeight + 6 + profileHeight))
+	settingPage.Size = UDim2.new(1, 0, 1, -pageOffsetBottom)
 	settingPage.Position = UDim2.fromOffset(0, tabBarHeight + 6)
 	settingPage.BackgroundTransparency = 1
 	settingPage.BorderSizePixel = 0
@@ -410,19 +436,19 @@ function SimpleAutoGui.new(options)
 	settingList.SortOrder = Enum.SortOrder.LayoutOrder
 	settingList.Parent = settingPage
 
-	local isMinimized = false
 	minimizeBtn.MouseButton1Click:Connect(function()
 		bounceButton(minimizeBtn, 0.86)
 		isMinimized = not isMinimized
 		content.Visible = not isMinimized
 		minimizeBtn.Text = isMinimized and "+" or "-"
-		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
+		syncPanelHeight(false)
 	end)
 
 	-- === ISI TAB 1: AUTO PLAY ROW ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, 0, 0, 46)
+	row.Position = UDim2.fromOffset(0, 0)
 	row.BackgroundColor3 = DefaultTheme.RowBg
 	row.BorderSizePixel = 0
 	row.ClipsDescendants = true
@@ -707,18 +733,19 @@ function SimpleAutoGui.new(options)
 	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 7), UDim2.new(0, 12, 1, -7), 8)
 
 	-- Ripple & Toast
-	local function spawnRipple(xPos)
+	local function spawnRipple(targetRow, xPos)
 		local scaleVal = uiScale.Scale > 0 and uiScale.Scale or 1
-		local localX = xPos and ((xPos - row.AbsolutePosition.X) / scaleVal) or (row.AbsoluteSize.X * 0.8)
+		local localX = xPos and ((xPos - targetRow.AbsolutePosition.X) / scaleVal) or (targetRow.AbsoluteSize.X * 0.8)
+		local localY = targetRow.AbsoluteSize.Y * 0.5
 		local ripple = Instance.new("Frame")
 		ripple.AnchorPoint = Vector2.new(0.5, 0.5)
-		ripple.Position = UDim2.fromOffset(localX, 23)
+		ripple.Position = UDim2.fromOffset(localX, localY)
 		ripple.Size = UDim2.fromOffset(0, 0)
 		ripple.BackgroundColor3 = accentBar.BackgroundColor3
 		ripple.BackgroundTransparency = 0.55
 		ripple.BorderSizePixel = 0
 		ripple.ZIndex = 2
-		ripple.Parent = row
+		ripple.Parent = targetRow
 		addCorner(ripple, 200)
 
 		local rTween = tween(ripple, {
@@ -777,9 +804,60 @@ function SimpleAutoGui.new(options)
 	local customStatus = nil
 	local currentThemeName = "Default"
 	local currentTransparencyPercent = 0
-	local activeTabIndex = 1
 	local sliderFills = {}
 	local sliderRows = {}
+	local extraToggleRows = {}
+	local extraToggleStates = {}
+	local TAP_SLOP = 8
+
+	local function bindSafeTap(targetFrame, actionBtn, onTap)
+		local lastClock = 0
+		local function fire(xPos)
+			local now = os.clock()
+			if now - lastClock < 0.14 then return end
+			lastClock = now
+			onTap(xPos)
+		end
+
+		if actionBtn then
+			actionBtn.Activated:Connect(function()
+				fire(nil)
+			end)
+		end
+
+		local pressInput = nil
+		local pressStart = nil
+		local movedTooFar = false
+
+		targetFrame.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				pressInput = input
+				pressStart = input.Position
+				movedTooFar = false
+			end
+		end)
+
+		targetFrame.InputChanged:Connect(function(input)
+			if pressInput and input == pressInput and pressStart then
+				if (input.Position - pressStart).Magnitude > TAP_SLOP then
+					movedTooFar = true
+				end
+			end
+		end)
+
+		targetFrame.InputEnded:Connect(function(input)
+			if pressInput and input == pressInput then
+				local wasTap = not movedTooFar
+				local endPos = input.Position
+				pressInput = nil
+				pressStart = nil
+				movedTooFar = false
+				if wasTap then
+					fire(endPos.X)
+				end
+			end
+		end)
+	end
 
 	local function saveSettingsNow()
 		if not saveThemeEnabled then return end
@@ -801,6 +879,8 @@ function SimpleAutoGui.new(options)
 
 		settingTabBtn.BackgroundColor3 = (not onMain) and accentBar.BackgroundColor3 or frame.BackgroundColor3
 		settingTabBtn.TextColor3 = (not onMain) and DefaultTheme.TextMain or DefaultTheme.TextMuted
+
+		syncPanelHeight(false)
 	end
 
 	local function refreshChipVisual()
@@ -866,12 +946,20 @@ function SimpleAutoGui.new(options)
 		notify(text)
 	end
 
-	function controller:SetSize(width, height)
+	function controller:SetSize(width, height, isManual)
 		panelWidth = math.clamp(tonumber(width) or panelWidth, minWidth, maxWidth)
 		if height then
 			currentExpandedHeight = math.clamp(tonumber(height) or currentExpandedHeight, minExpandedHeight, maxExpandedHeight)
+			if isManual then
+				manualResizeActive = true
+			end
 		end
 		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
+	end
+
+	function controller:FitToContent()
+		manualResizeActive = false
+		syncPanelHeight(true)
 	end
 
 	function controller:SetTheme(themeNameOrTable, shouldSave)
@@ -913,6 +1001,9 @@ function SimpleAutoGui.new(options)
 			if profileCard then profileCard.BackgroundColor3 = themeData.RowBg end
 			for _, sRow in ipairs(sliderRows) do
 				sRow.BackgroundColor3 = themeData.RowBg
+			end
+			for _, tRow in ipairs(extraToggleRows) do
+				tRow.BackgroundColor3 = themeData.RowBg
 			end
 		end
 		if themeData.Stroke then
@@ -958,12 +1049,98 @@ function SimpleAutoGui.new(options)
 		if profileCard then
 			profileCard.BackgroundTransparency = math.max(p, profileCard.BackgroundTransparency)
 		end
+		for _, tRow in ipairs(extraToggleRows) do
+			tRow.BackgroundTransparency = math.max(p, tRow.BackgroundTransparency)
+		end
 		for idx, sh in ipairs(shadows) do
 			sh.BackgroundTransparency = math.clamp(0.3 + (idx - 1) * 0.16 + p * 0.5, 0, 1)
 		end
 		if shouldSave ~= false then
 			saveSettingsNow()
 		end
+	end
+
+	function controller:AddToggle(toggleOpts)
+		toggleOpts = toggleOpts or {}
+		local id = toggleOpts.Id or ("Toggle_" .. tostring(os.clock()))
+		local text = toggleOpts.Label or "Feature"
+		local onText = toggleOpts.OnText or "ON"
+		local offText = toggleOpts.OffText or "OFF"
+		local currentToggleState = toggleOpts.Default == true
+		local onChanged = toggleOpts.OnChange
+		local targetParent = toggleOpts.Tab == "Setting" and settingPage or mainPage
+
+		local yPos = mainContentHeight + 6
+		local rowHeight = 42
+
+		local tRow = Instance.new("Frame")
+		tRow.Name = "Toggle_" .. id
+		tRow.Size = UDim2.new(1, 0, 0, rowHeight)
+		tRow.Position = UDim2.fromOffset(0, yPos)
+		tRow.BackgroundColor3 = row.BackgroundColor3
+		tRow.BorderSizePixel = 0
+		tRow.ClipsDescendants = true
+		tRow.ZIndex = 3
+		tRow.Parent = targetParent
+		addCorner(tRow, 9)
+		addStroke(tRow, DefaultTheme.Stroke, 1)
+		table.insert(extraToggleRows, tRow)
+
+		local tLabel = Instance.new("TextLabel")
+		tLabel.Size = UDim2.new(1, -86, 1, 0)
+		tLabel.Position = UDim2.fromOffset(12, 0)
+		tLabel.BackgroundTransparency = 1
+		tLabel.Text = text
+		tLabel.TextColor3 = DefaultTheme.TextMain
+		tLabel.TextXAlignment = Enum.TextXAlignment.Left
+		tLabel.Font = Enum.Font.GothamSemibold
+		tLabel.TextSize = 12
+		tLabel.ZIndex = 4
+		tLabel.Parent = tRow
+
+		local tBtn = Instance.new("TextButton")
+		tBtn.Size = UDim2.fromOffset(64, 26)
+		tBtn.Position = UDim2.new(1, -74, 0.5, -13)
+		tBtn.BorderSizePixel = 0
+		tBtn.Font = Enum.Font.GothamBold
+		tBtn.TextSize = 11
+		tBtn.AutoButtonColor = true
+		tBtn.ZIndex = 5
+		tBtn.Parent = tRow
+		addCorner(tBtn, 7)
+		local tStroke = addStroke(tBtn, currentToggleState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
+
+		local function paintToggle()
+			tBtn.Text = currentToggleState and onText or offText
+			tBtn.BackgroundColor3 = currentToggleState and DefaultTheme.OnBg or DefaultTheme.OffBg
+			tStroke.Color = currentToggleState and DefaultTheme.OnStroke or DefaultTheme.OffStroke
+			extraToggleStates[id] = currentToggleState
+		end
+
+		paintToggle()
+
+		bindSafeTap(tRow, tBtn, function(xPos)
+			currentToggleState = not currentToggleState
+			paintToggle()
+			bounceButton(tBtn, 0.84)
+			spawnRipple(tRow, xPos)
+			notify(text .. (currentToggleState and (" " .. onText) or (" " .. offText)))
+			if type(onChanged) == "function" then
+				task.spawn(onChanged, currentToggleState)
+			end
+		end)
+
+		if targetParent == mainPage then
+			mainContentHeight = yPos + rowHeight
+			manualResizeActive = false
+			syncPanelHeight(true)
+		end
+
+		return id
+	end
+
+	function controller:GetToggleValue(id)
+		return extraToggleStates[id]
 	end
 
 	function controller:AddSlider(sliderOpts)
@@ -977,18 +1154,14 @@ function SimpleAutoGui.new(options)
 		local onChange = sliderOpts.OnChange
 
 		sliderValues[id] = currentVal
-		local yPos = 52 + extraHeight
-		extraHeight += 42
-		if not options.Height and not isMinimized then
-			currentExpandedHeight = getDefaultExpandedHeight()
-			root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
-		end
+		local yPos = mainContentHeight + 6
+		local rowHeight = 36
 
 		local sRow = Instance.new("Frame")
 		sRow.Name = "Slider_" .. id
-		sRow.Size = UDim2.new(1, 0, 0, 36)
+		sRow.Size = UDim2.new(1, 0, 0, rowHeight)
 		sRow.Position = UDim2.fromOffset(0, yPos)
-		sRow.BackgroundColor3 = frame.BackgroundColor3 == DefaultTheme.PanelBg and DefaultTheme.RowBg or frame.BackgroundColor3
+		sRow.BackgroundColor3 = row.BackgroundColor3
 		sRow.BorderSizePixel = 0
 		sRow.ZIndex = 3
 		sRow.Parent = mainPage
@@ -1057,6 +1230,10 @@ function SimpleAutoGui.new(options)
 				applyX(input.Position.X)
 			end
 		end))
+
+		mainContentHeight = yPos + rowHeight
+		manualResizeActive = false
+		syncPanelHeight(true)
 
 		return id
 	end
@@ -1151,55 +1328,12 @@ function SimpleAutoGui.new(options)
 		end)
 	end
 
-	-- === TOGGLE ANTI KE-GESER + BOUNCE ===
-	local lastToggleClock = 0
-	local function triggerToggle(xPos)
-		local now = os.clock()
-		if now - lastToggleClock < 0.14 then return end
-		lastToggleClock = now
-
+	-- === TOGGLE UTAMA ANTI KE-GESER + BOUNCE ===
+	bindSafeTap(row, btn, function(xPos)
 		bounceButton(btn, 0.84)
-		spawnRipple(xPos)
+		spawnRipple(row, xPos)
 		controller:SetState(not state, true)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
-	end
-
-	btn.Activated:Connect(function()
-		triggerToggle(nil)
-	end)
-
-	local rowPressInput = nil
-	local rowPressStart = nil
-	local rowMovedTooFar = false
-	local TAP_SLOP = 8
-
-	row.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			rowPressInput = input
-			rowPressStart = input.Position
-			rowMovedTooFar = false
-		end
-	end)
-
-	row.InputChanged:Connect(function(input)
-		if rowPressInput and input == rowPressInput and rowPressStart then
-			if (input.Position - rowPressStart).Magnitude > TAP_SLOP then
-				rowMovedTooFar = true
-			end
-		end
-	end)
-
-	row.InputEnded:Connect(function(input)
-		if rowPressInput and input == rowPressInput then
-			local wasTap = not rowMovedTooFar
-			local endPos = input.Position
-			rowPressInput = nil
-			rowPressStart = nil
-			rowMovedTooFar = false
-			if wasTap then
-				triggerToggle(endPos.X)
-			end
-		end
 	end)
 
 	-- Drag panel via Header
@@ -1227,6 +1361,7 @@ function SimpleAutoGui.new(options)
 
 	local function beginResize(mode, input)
 		if isMinimized then return end
+		manualResizeActive = true
 		resizeMode = mode
 		resizeInputObj = input
 		resizeStartPos = input.Position
