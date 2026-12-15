@@ -17,10 +17,8 @@ local DefaultTheme = {
 	Stroke = Color3.fromRGB(52, 59, 76),
 	TextMain = Color3.fromRGB(240, 244, 250),
 	TextMuted = Color3.fromRGB(150, 160, 178),
-	OnBg = Color3.fromRGB(34, 158, 92),
-	OnStroke = Color3.fromRGB(72, 205, 132),
-	OffBg = Color3.fromRGB(156, 48, 58),
-	OffStroke = Color3.fromRGB(214, 92, 104),
+	OffBg = Color3.fromRGB(36, 40, 52),
+	OffStroke = Color3.fromRGB(68, 76, 96),
 	Accent = Color3.fromRGB(88, 138, 255),
 }
 
@@ -103,7 +101,23 @@ local function tween(inst, props, duration, style, dir)
 	return t
 end
 
-local function bounceButton(btn, downScale)
+local function scaleColor(color, factor)
+	return Color3.new(
+		math.clamp(color.R * factor, 0, 1),
+		math.clamp(color.G * factor, 0, 1),
+		math.clamp(color.B * factor, 0, 1)
+	)
+end
+
+local function lightenColor(color, amount)
+	return Color3.new(
+		math.clamp(color.R + (1 - color.R) * amount, 0, 1),
+		math.clamp(color.G + (1 - color.G) * amount, 0, 1),
+		math.clamp(color.B + (1 - color.B) * amount, 0, 1)
+	)
+end
+
+local function bounceButton(btn, downScale, lipInst)
 	if not btn or not btn.Parent then return end
 	local scaleInst = btn:FindFirstChildOfClass("UIScale")
 	if not scaleInst then
@@ -113,6 +127,15 @@ local function bounceButton(btn, downScale)
 	end
 	scaleInst.Scale = downScale or 0.88
 	tween(scaleInst, { Scale = 1 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+	if lipInst and lipInst.Parent then
+		tween(lipInst, { BackgroundTransparency = 0.7 }, 0.08)
+		task.delay(0.1, function()
+			if lipInst and lipInst.Parent then
+				tween(lipInst, { BackgroundTransparency = 0.15 }, 0.16)
+			end
+		end)
+	end
 end
 
 local function formatDuration(sec)
@@ -204,7 +227,6 @@ local function computeDevicePanelSize(vp, scaleVal, minW, maxW, minH, maxH)
 	local usableW = (vp.X - 24) / s
 	local usableH = (vp.Y - 36) / s
 
-	-- Ukuran tetap berbasis jenis layar (HP / kecil vs layar sedang/besar)
 	local isSmallScreen = vp.X < 760 or vp.Y < 500
 	local baseW = isSmallScreen and math.min(256, usableW * 0.78) or math.min(284, usableW * 0.42)
 	local baseH = isSmallScreen and math.min(250, usableH * 0.72) or math.min(310, usableH * 0.65)
@@ -215,6 +237,46 @@ local function computeDevicePanelSize(vp, scaleVal, minW, maxW, minH, maxH)
 	local finalW = math.clamp(math.floor(baseW + 0.5), minW, clampedMaxW)
 	local finalH = math.clamp(math.floor(baseH + 0.5), minH, clampedMaxH)
 	return finalW, finalH
+end
+
+-- Pembuat tombol toggle dengan efek 3D tipis di bagian bawah
+local function createSlim3DToggleButton(parent, width, height, pos)
+	local lip = Instance.new("Frame")
+	lip.Name = "Button3DLip"
+	lip.Size = UDim2.fromOffset(width, height)
+	lip.Position = UDim2.new(pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset + 3)
+	lip.BackgroundColor3 = scaleColor(DefaultTheme.Accent, 0.45)
+	lip.BackgroundTransparency = 0.15
+	lip.BorderSizePixel = 0
+	lip.ZIndex = 5
+	lip.Parent = parent
+	addCorner(lip, 7)
+
+	local btn = Instance.new("TextButton")
+	btn.Name = "ToggleButton3D"
+	btn.Size = UDim2.fromOffset(width, height)
+	btn.Position = pos
+	btn.BorderSizePixel = 0
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.AutoButtonColor = false
+	btn.ZIndex = 6
+	btn.Parent = parent
+	addCorner(btn, 7)
+	local stroke = addStroke(btn, DefaultTheme.OffStroke, 1)
+
+	local topHighlight = Instance.new("Frame")
+	topHighlight.Name = "TopBevel"
+	topHighlight.Size = UDim2.new(1, -6, 0, 2)
+	topHighlight.Position = UDim2.fromOffset(3, 2)
+	topHighlight.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	topHighlight.BackgroundTransparency = 0.78
+	topHighlight.BorderSizePixel = 0
+	topHighlight.ZIndex = 7
+	topHighlight.Parent = btn
+	addCorner(topHighlight, 2)
+
+	return btn, stroke, lip, topHighlight
 end
 
 function SimpleAutoGui.new(options)
@@ -239,7 +301,6 @@ function SimpleAutoGui.new(options)
 	local saveThemeEnabled = options.SaveTheme ~= false
 	local savePositionEnabled = options.SavePosition ~= false
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
-	-- Default false: ukuran tetap mengikuti device saat spawn, bukan membesar mengikuti jumlah tombol
 	local autoFitHeight = options.AutoFitHeight == true
 	local sideLightsEnabled = options.SideLights ~= false
 	local antiAfkEnabled = options.AntiAFK == true
@@ -361,6 +422,7 @@ function SimpleAutoGui.new(options)
 	uiScale.Parent = root
 
 	local floatBtnRef = nil
+	local frame = nil
 
 	local function enforceDeviceBounds()
 		local cam = workspace.CurrentCamera
@@ -379,7 +441,7 @@ function SimpleAutoGui.new(options)
 
 		local targetH = isMinimized and baseMinHeight or currentExpandedHeight
 		root.Size = UDim2.fromOffset(panelWidth, targetH)
-		if not isMinimized then
+		if frame and not isMinimized then
 			frame.Size = UDim2.fromScale(1, 1)
 		end
 
@@ -536,17 +598,17 @@ function SimpleAutoGui.new(options)
 	liveBadge.Name = "LiveBadge"
 	liveBadge.Size = UDim2.fromOffset(42, 18)
 	liveBadge.Position = UDim2.new(1, -83, 0.5, -9)
-	liveBadge.BackgroundColor3 = initialState and DefaultTheme.OnBg or DefaultTheme.RowBg
+	liveBadge.BackgroundColor3 = initialState and DefaultTheme.Accent or DefaultTheme.RowBg
 	liveBadge.BorderSizePixel = 0
 	liveBadge.ZIndex = 6
 	liveBadge.Parent = headerBar
 	addCorner(liveBadge, 6)
-	local liveBadgeStroke = addStroke(liveBadge, initialState and DefaultTheme.OnStroke or DefaultTheme.Stroke, 1)
+	local liveBadgeStroke = addStroke(liveBadge, initialState and lightenColor(DefaultTheme.Accent, 0.35) or DefaultTheme.Stroke, 1)
 
 	local liveDot = Instance.new("Frame")
 	liveDot.Size = UDim2.fromOffset(6, 6)
 	liveDot.Position = UDim2.fromOffset(6, 6)
-	liveDot.BackgroundColor3 = initialState and Color3.fromRGB(160, 255, 200) or DefaultTheme.TextMuted
+	liveDot.BackgroundColor3 = initialState and lightenColor(DefaultTheme.Accent, 0.65) or DefaultTheme.TextMuted
 	liveDot.BorderSizePixel = 0
 	liveDot.ZIndex = 7
 	liveDot.Parent = liveBadge
@@ -697,6 +759,44 @@ function SimpleAutoGui.new(options)
 	settingList.SortOrder = Enum.SortOrder.LayoutOrder
 	settingList.Parent = settingPage
 
+	local currentThemeName = "Default"
+	local currentAccentColor = DefaultTheme.Accent
+	local currentStrokeColor = DefaultTheme.Stroke
+	local currentRowBgColor = DefaultTheme.RowBg
+	local currentHeaderBgColor = DefaultTheme.HeaderBg
+	local currentTransparencyPercent = 0
+	local toggleStyleEntries = {}
+
+	local function styleToggleState(entry, isOn)
+		local offBg = currentHeaderBgColor or DefaultTheme.OffBg
+		local offStroke = currentStrokeColor or DefaultTheme.OffStroke
+		local onBg = currentAccentColor
+		local onStroke = lightenColor(currentAccentColor, 0.32)
+		local onLip = scaleColor(currentAccentColor, 0.45)
+		local offLip = scaleColor(offBg, 0.5)
+
+		entry.btn.Text = isOn and entry.onText or entry.offText
+		entry.btn.BackgroundColor3 = isOn and onBg or offBg
+		entry.stroke.Color = isOn and onStroke or offStroke
+		entry.lip.BackgroundColor3 = isOn and onLip or offLip
+		entry.lip.BackgroundTransparency = isOn and 0.12 or 0.35
+
+		if entry.rowStroke then
+			entry.rowStroke.Color = isOn and onStroke or (currentStrokeColor or DefaultTheme.Stroke)
+		end
+		if entry.glowStrip then
+			entry.glowStrip.BackgroundColor3 = onStroke
+			entry.glowStrip.BackgroundTransparency = isOn and 0.15 or 1
+		end
+	end
+
+	local function refreshAllToggleThemes()
+		for _, entry in ipairs(toggleStyleEntries) do
+			styleToggleState(entry, entry.getActive())
+		end
+	end
+
+	-- === ISI TAB 1: AUTO PLAY ROW + ANTI-AFK ROW ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, 0, 0, 46)
@@ -713,7 +813,7 @@ function SimpleAutoGui.new(options)
 	mainGlowStrip.Name = "MainGlowStrip"
 	mainGlowStrip.Size = UDim2.new(0, 4, 1, -10)
 	mainGlowStrip.Position = UDim2.fromOffset(4, 5)
-	mainGlowStrip.BackgroundColor3 = DefaultTheme.OnStroke
+	mainGlowStrip.BackgroundColor3 = lightenColor(DefaultTheme.Accent, 0.32)
 	mainGlowStrip.BackgroundTransparency = initialState and 0.15 or 1
 	mainGlowStrip.BorderSizePixel = 0
 	mainGlowStrip.ZIndex = 5
@@ -732,17 +832,7 @@ function SimpleAutoGui.new(options)
 	label.ZIndex = 5
 	label.Parent = row
 
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.fromOffset(64, 28)
-	btn.Position = UDim2.new(1, -74, 0.5, -14)
-	btn.BorderSizePixel = 0
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 11
-	btn.AutoButtonColor = true
-	btn.ZIndex = 6
-	btn.Parent = row
-	addCorner(btn, 7)
-	local btnStroke = addStroke(btn, initialState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
+	local btn, btnStroke, btnLip = createSlim3DToggleButton(row, 64, 26, UDim2.new(1, -74, 0.5, -14))
 
 	local antiAfkRow = Instance.new("Frame")
 	antiAfkRow.Name = "AntiAfkRow"
@@ -759,11 +849,10 @@ function SimpleAutoGui.new(options)
 	local antiAfkGlow = Instance.new("Frame")
 	antiAfkGlow.Size = UDim2.new(0, 3, 1, -10)
 	antiAfkGlow.Position = UDim2.fromOffset(4, 5)
-	antiAfkGlow.BackgroundColor3 = DefaultTheme.OnStroke
+	antiAfkGlow.BackgroundColor3 = lightenColor(DefaultTheme.Accent, 0.32)
 	antiAfkGlow.BackgroundTransparency = antiAfkEnabled and 0.15 or 1
 	antiAfkGlow.BorderSizePixel = 0
 	antiAfkGlow.ZIndex = 5
-	antiAfkRow.Parent = mainPage
 	antiAfkGlow.Parent = antiAfkRow
 	addCorner(antiAfkGlow, 2)
 
@@ -779,18 +868,9 @@ function SimpleAutoGui.new(options)
 	antiAfkLabel.ZIndex = 5
 	antiAfkLabel.Parent = antiAfkRow
 
-	local antiAfkBtn = Instance.new("TextButton")
-	antiAfkBtn.Size = UDim2.fromOffset(64, 26)
-	antiAfkBtn.Position = UDim2.new(1, -74, 0.5, -13)
-	antiAfkBtn.BorderSizePixel = 0
-	antiAfkBtn.Font = Enum.Font.GothamBold
-	antiAfkBtn.TextSize = 11
-	antiAfkBtn.AutoButtonColor = true
-	antiAfkBtn.ZIndex = 6
-	antiAfkBtn.Parent = antiAfkRow
-	addCorner(antiAfkBtn, 7)
-	local antiAfkBtnStroke = addStroke(antiAfkBtn, antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
+	local antiAfkBtn, antiAfkBtnStroke, antiAfkBtnLip = createSlim3DToggleButton(antiAfkRow, 64, 24, UDim2.new(1, -74, 0.5, -13))
 
+	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
 	themeCard.Name = "ThemeCard"
 	themeCard.LayoutOrder = 1
@@ -1181,10 +1261,6 @@ function SimpleAutoGui.new(options)
 	local minimizeToken = 0
 	local state = initialState
 	local customStatus = nil
-	local currentThemeName = "Default"
-	local currentAccentColor = DefaultTheme.Accent
-	local currentStrokeColor = DefaultTheme.Stroke
-	local currentTransparencyPercent = 0
 
 	local function refreshSideLightColors()
 		borderLightGrad.Color = ColorSequence.new({
@@ -1517,20 +1593,42 @@ function SimpleAutoGui.new(options)
 		activeThemeBadge.Text = "Active: " .. currentThemeName .. (saveThemeEnabled and " (Saved)" or "")
 	end
 
+	table.insert(toggleStyleEntries, {
+		btn = btn,
+		stroke = btnStroke,
+		lip = btnLip,
+		rowStroke = mainRowStroke,
+		glowStrip = mainGlowStrip,
+		onText = "ON",
+		offText = "OFF",
+		getActive = function() return state end,
+	})
+
+	table.insert(toggleStyleEntries, {
+		btn = antiAfkBtn,
+		stroke = antiAfkBtnStroke,
+		lip = antiAfkBtnLip,
+		rowStroke = antiAfkRowStroke,
+		glowStrip = antiAfkGlow,
+		onText = "ON",
+		offText = "OFF",
+		getActive = function() return antiAfkEnabled end,
+	})
+
 	local function refreshAntiAfkVisual()
-		antiAfkBtn.Text = antiAfkEnabled and "ON" or "OFF"
-		antiAfkBtn.BackgroundColor3 = antiAfkEnabled and DefaultTheme.OnBg or DefaultTheme.OffBg
-		antiAfkBtnStroke.Color = antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.OffStroke
-		antiAfkRowStroke.Color = antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.Stroke
-		antiAfkGlow.BackgroundTransparency = antiAfkEnabled and 0.15 or 1
+		for _, entry in ipairs(toggleStyleEntries) do
+			if entry.btn == antiAfkBtn then
+				styleToggleState(entry, antiAfkEnabled)
+			end
+		end
 	end
 
 	local function refreshVisual()
-		btn.Text = state and "ON" or "OFF"
-		btn.BackgroundColor3 = state and DefaultTheme.OnBg or DefaultTheme.OffBg
-		btnStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.OffStroke
-		mainRowStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.Stroke
-		mainGlowStrip.BackgroundTransparency = state and 0.15 or 1
+		for _, entry in ipairs(toggleStyleEntries) do
+			if entry.btn == btn then
+				styleToggleState(entry, state)
+			end
+		end
 
 		if isMinimized then
 			refreshMinimizedSubtext()
@@ -1539,9 +1637,9 @@ function SimpleAutoGui.new(options)
 		end
 
 		local anyActive = state or antiAfkEnabled
-		liveBadge.BackgroundColor3 = anyActive and DefaultTheme.OnBg or frame.BackgroundColor3
-		liveBadgeStroke.Color = anyActive and DefaultTheme.OnStroke or DefaultTheme.Stroke
-		liveDot.BackgroundColor3 = anyActive and Color3.fromRGB(160, 255, 200) or DefaultTheme.TextMuted
+		liveBadge.BackgroundColor3 = anyActive and currentAccentColor or frame.BackgroundColor3
+		liveBadgeStroke.Color = anyActive and lightenColor(currentAccentColor, 0.32) or (currentStrokeColor or DefaultTheme.Stroke)
+		liveDot.BackgroundColor3 = anyActive and lightenColor(currentAccentColor, 0.65) or DefaultTheme.TextMuted
 		liveBadgeText.Text = anyActive and "LIVE" or "IDLE"
 	end
 
@@ -1707,10 +1805,12 @@ function SimpleAutoGui.new(options)
 			if floatBtnRef then floatBtnRef.BackgroundColor3 = themeData.PanelBg end
 		end
 		if themeData.HeaderBg then
+			currentHeaderBgColor = themeData.HeaderBg
 			headerBar.BackgroundColor3 = themeData.HeaderBg
 			headerFix.BackgroundColor3 = themeData.HeaderBg
 		end
 		if themeData.RowBg then
+			currentRowBgColor = themeData.RowBg
 			row.BackgroundColor3 = themeData.RowBg
 			antiAfkRow.BackgroundColor3 = themeData.RowBg
 			themeCard.BackgroundColor3 = themeData.RowBg
@@ -1744,6 +1844,7 @@ function SimpleAutoGui.new(options)
 			end
 		end
 		refreshSideLightColors()
+		refreshAllToggleThemes()
 		refreshVisual()
 		refreshAntiAfkVisual()
 		refreshTabVisual()
@@ -1833,7 +1934,7 @@ function SimpleAutoGui.new(options)
 		local tGlow = Instance.new("Frame")
 		tGlow.Size = UDim2.new(0, 3, 1, -10)
 		tGlow.Position = UDim2.fromOffset(4, 5)
-		tGlow.BackgroundColor3 = DefaultTheme.OnStroke
+		tGlow.BackgroundColor3 = lightenColor(currentAccentColor, 0.32)
 		tGlow.BackgroundTransparency = currentToggleState and 0.15 or 1
 		tGlow.BorderSizePixel = 0
 		tGlow.ZIndex = 5
@@ -1852,24 +1953,22 @@ function SimpleAutoGui.new(options)
 		tLabel.ZIndex = 5
 		tLabel.Parent = tRow
 
-		local tBtn = Instance.new("TextButton")
-		tBtn.Size = UDim2.fromOffset(64, 26)
-		tBtn.Position = UDim2.new(1, -74, 0.5, -13)
-		tBtn.BorderSizePixel = 0
-		tBtn.Font = Enum.Font.GothamBold
-		tBtn.TextSize = 11
-		tBtn.AutoButtonColor = true
-		tBtn.ZIndex = 6
-		tBtn.Parent = tRow
-		addCorner(tBtn, 7)
-		local tStroke = addStroke(tBtn, currentToggleState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
+		local tBtn, tStroke, tLip = createSlim3DToggleButton(tRow, 64, 24, UDim2.new(1, -74, 0.5, -13))
+
+		local entry = {
+			btn = tBtn,
+			stroke = tStroke,
+			lip = tLip,
+			rowStroke = tRowStroke,
+			glowStrip = tGlow,
+			onText = onText,
+			offText = offText,
+			getActive = function() return currentToggleState end,
+		}
+		table.insert(toggleStyleEntries, entry)
 
 		local function paintToggle()
-			tBtn.Text = currentToggleState and onText or offText
-			tBtn.BackgroundColor3 = currentToggleState and DefaultTheme.OnBg or DefaultTheme.OffBg
-			tStroke.Color = currentToggleState and DefaultTheme.OnStroke or DefaultTheme.OffStroke
-			tRowStroke.Color = currentToggleState and DefaultTheme.OnStroke or DefaultTheme.Stroke
-			tGlow.BackgroundTransparency = currentToggleState and 0.15 or 1
+			styleToggleState(entry, currentToggleState)
 			extraToggleStates[id] = currentToggleState
 		end
 
@@ -1879,7 +1978,7 @@ function SimpleAutoGui.new(options)
 		bindSafeTap(tRow, tBtn, function(xPos)
 			currentToggleState = not currentToggleState
 			paintToggle()
-			bounceButton(tBtn, 0.84)
+			bounceButton(tBtn, 0.84, tLip)
 			spawnRipple(tRow, xPos)
 			notify(text .. (currentToggleState and (" " .. onText) or (" " .. offText)))
 			if type(onChanged) == "function" then
@@ -2284,14 +2383,14 @@ function SimpleAutoGui.new(options)
 	end
 
 	bindSafeTap(row, btn, function(xPos)
-		bounceButton(btn, 0.84)
+		bounceButton(btn, 0.84, btnLip)
 		spawnRipple(row, xPos)
 		controller:SetState(not state, true)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
 	end)
 
 	bindSafeTap(antiAfkRow, antiAfkBtn, function(xPos)
-		bounceButton(antiAfkBtn, 0.84)
+		bounceButton(antiAfkBtn, 0.84, antiAfkBtnLip)
 		spawnRipple(antiAfkRow, xPos)
 		controller:SetAntiAFK(not antiAfkEnabled, true)
 		notify("Anti-AFK: " .. (antiAfkEnabled and "ON" or "OFF"))
@@ -2466,9 +2565,9 @@ function SimpleAutoGui.new(options)
 		if isMinimized then
 			lightPhase = (lightPhase + dt * 110) % 360
 			borderLightGrad.Rotation = lightPhase
-			accentBar.BackgroundColor3 = anyActive and DefaultTheme.OnStroke or currentAccentColor
+			accentBar.BackgroundColor3 = anyActive and lightenColor(currentAccentColor, 0.32) or currentAccentColor
 			accentBar.BackgroundTransparency = 0.1 + wave * 0.35
-			statusLabel.TextColor3 = anyActive and DefaultTheme.OnStroke or DefaultTheme.TextMuted
+			statusLabel.TextColor3 = anyActive and lightenColor(currentAccentColor, 0.32) or DefaultTheme.TextMuted
 			return
 		end
 
