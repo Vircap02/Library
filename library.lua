@@ -613,6 +613,75 @@ function E.Bagian(hal, teks)
 	buat("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, t)
 end
 
+function E.Grid(hal, kolom)
+	kolom = math.clamp(math.floor(kolom or 2), 1, 4)
+	urutan += 1
+	local wadah = buat("Frame", {
+		Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1, LayoutOrder = urutan,
+	}, hal)
+	buat("UIGridLayout", {
+		CellSize = UDim2.new(1 / kolom, -8 * (kolom - 1) / kolom, 0, 43),
+		CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+	}, wadah)
+	local ukuranTeks = kolom >= 3 and 11 or 12
+
+	-- satu petak = baris biasa yang teksnya dipusatkan
+	local function petak(teks)
+		local b = baris(wadah, teks)
+		local lb = isiBaris(b, UDim2.new(1, 0, 1, 0))
+		lb.Position = UDim2.new()
+		lb.TextXAlignment, lb.TextWrapped, lb.TextSize = Enum.TextXAlignment.Center, true, ukuranTeks
+		buat("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, lb)
+		return b, lb
+	end
+
+	local G = {}
+	function G:Tombol(teks, aksi)
+		local b = petak(teks)
+		b.Activated:Connect(function()
+			if sudahBersih then return end
+			b.Position = UDim2.new()
+			notif(teks .. " dijalankan")
+			aksi()
+		end)
+	end
+
+	function G:Saklar(teks, aksi, awal)
+		local kunci = hal.Name .. "/" .. teks
+		local nyala = ambil(kunci, awal == true) == true
+		local b, lb = petak(teks)
+		lb.Size = UDim2.new(1, 0, 1, -8)
+		local penanda = buat("Frame", {
+			Size = UDim2.fromOffset(26, 4), Position = UDim2.new(0.5, -13, 1, -9),
+			BackgroundColor3 = nyala and C.aksen or C.garis,
+		}, b)
+		penanda:SetAttribute("Tetap", true)
+		sudut(penanda, 2)
+		if nyala then
+			task.spawn(aksi, true)
+		elseif awal == true then
+			task.spawn(aksi, false)
+		end
+		saatTutup(function()
+			if nyala then
+				nyala = false
+				aksi(false)
+			end
+		end)
+		b.Activated:Connect(function()
+			if sudahBersih then return end
+			b.Position = UDim2.new()
+			nyala = not nyala
+			simpan(kunci, nyala)
+			tween(penanda, {BackgroundColor3 = nyala and C.aksen or C.garis})
+			aksi(nyala)
+			notif(teks .. (nyala and " aktif" or " nonaktif"))
+		end)
+	end
+	return G
+end
+
 function E.Kotak(hal, teks, aksi, awal, petunjuk)
 	local kunci = hal.Name .. "/" .. teks
 	local nilai = tostring(ambil(kunci, awal or ""))
@@ -1109,6 +1178,20 @@ function Window:Tab(nama)
 	function Tab:Saklar(teks, aksi, awal) return selesai(tambahSaklar(hal, teks, aksi, awal)) end
 	function Tab:Slider(teks, min, maks, awal, aksi, satuan)
 		return selesai(tambahSlider(hal, teks, min, maks, awal, aksi, satuan))
+	end
+	function Tab:Grid(kolom)
+		local G = E.Grid(hal, kolom)
+		jadwalTerapkan()
+		local W = {}
+		function W:Tombol(teks, aksi)
+			G:Tombol(teks, aksi)
+			jadwalTerapkan()
+		end
+		function W:Saklar(teks, aksi, awal)
+			G:Saklar(teks, aksi, awal)
+			jadwalTerapkan()
+		end
+		return W
 	end
 	function Tab:Label(teks) return selesai(E.Label(hal, teks)) end
 	function Tab:Bagian(teks) return selesai(E.Bagian(hal, teks)) end
