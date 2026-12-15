@@ -14,11 +14,11 @@ local DefaultTheme = {
 	HeaderBg = Color3.fromRGB(25, 28, 36),
 	RowBg = Color3.fromRGB(27, 31, 40),
 	Shadow = Color3.fromRGB(12, 13, 17),
-	Stroke = Color3.fromRGB(64, 74, 96),
+	Stroke = Color3.fromRGB(76, 88, 114),
 	TextMain = Color3.fromRGB(240, 244, 250),
 	TextMuted = Color3.fromRGB(150, 160, 178),
 	OffBg = Color3.fromRGB(36, 40, 52),
-	OffStroke = Color3.fromRGB(88, 98, 122),
+	OffStroke = Color3.fromRGB(98, 110, 138),
 	Accent = Color3.fromRGB(88, 138, 255),
 }
 
@@ -28,35 +28,35 @@ local ColorThemes = {
 		PanelBg = Color3.fromRGB(18, 20, 26),
 		HeaderBg = Color3.fromRGB(25, 28, 36),
 		RowBg = Color3.fromRGB(27, 31, 40),
-		Stroke = Color3.fromRGB(64, 74, 96),
+		Stroke = Color3.fromRGB(76, 88, 114),
 	},
 	Aurora = {
 		Accent = Color3.fromRGB(16, 185, 129),
 		PanelBg = Color3.fromRGB(16, 24, 28),
 		HeaderBg = Color3.fromRGB(21, 32, 37),
 		RowBg = Color3.fromRGB(24, 37, 43),
-		Stroke = Color3.fromRGB(58, 92, 105),
+		Stroke = Color3.fromRGB(68, 108, 124),
 	},
 	Senja = {
 		Accent = Color3.fromRGB(249, 115, 22),
 		PanelBg = Color3.fromRGB(28, 19, 24),
 		HeaderBg = Color3.fromRGB(36, 24, 30),
 		RowBg = Color3.fromRGB(42, 28, 35),
-		Stroke = Color3.fromRGB(106, 66, 82),
+		Stroke = Color3.fromRGB(124, 78, 96),
 	},
 	Lautan = {
 		Accent = Color3.fromRGB(34, 211, 238),
 		PanelBg = Color3.fromRGB(15, 23, 36),
 		HeaderBg = Color3.fromRGB(20, 31, 48),
 		RowBg = Color3.fromRGB(24, 37, 56),
-		Stroke = Color3.fromRGB(60, 88, 126),
+		Stroke = Color3.fromRGB(70, 104, 148),
 	},
 	Neon = {
 		Accent = Color3.fromRGB(170, 100, 255),
 		PanelBg = Color3.fromRGB(22, 18, 32),
 		HeaderBg = Color3.fromRGB(29, 24, 42),
 		RowBg = Color3.fromRGB(34, 28, 49),
-		Stroke = Color3.fromRGB(88, 72, 124),
+		Stroke = Color3.fromRGB(104, 86, 148),
 	},
 }
 
@@ -81,7 +81,7 @@ end
 local function addStroke(inst, color, thickness)
 	local s = Instance.new("UIStroke")
 	s.Color = color
-	s.Thickness = thickness or 1
+	s.Thickness = thickness or 1.2
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = inst
 	return s
@@ -239,7 +239,22 @@ local function computeDevicePanelSize(vp, scaleVal, minW, maxW, minH, maxH)
 	return finalW, finalH
 end
 
--- Pembuat tombol toggle dengan efek 3D tipis di bagian bawah dan garis tepi jelas
+-- Wadah ripple khusus agar row luar tidak memotong garis tepi atas/kiri/kanan maupun 3D lip
+local function createRippleClip(parent)
+	local clip = Instance.new("Frame")
+	clip.Name = "RippleClip"
+	clip.Size = UDim2.fromScale(1, 1)
+	clip.Position = UDim2.new()
+	clip.BackgroundTransparency = 1
+	clip.BorderSizePixel = 0
+	clip.ClipsDescendants = true
+	clip.ZIndex = 3
+	clip.Parent = parent
+	addCorner(clip, 9)
+	return clip
+end
+
+-- Pembuat tombol toggle dengan efek 3D tipis di bagian bawah, garis tepi jelas, dan teks terang di atas
 local function createSlim3DToggleButton(parent, width, height, pos)
 	local lip = Instance.new("Frame")
 	lip.Name = "Button3DLip"
@@ -257,22 +272,23 @@ local function createSlim3DToggleButton(parent, width, height, pos)
 	btn.Size = UDim2.fromOffset(width, height)
 	btn.Position = pos
 	btn.BorderSizePixel = 0
+	btn.TextColor3 = DefaultTheme.TextMain
 	btn.Font = Enum.Font.GothamBold
 	btn.TextSize = 11
 	btn.AutoButtonColor = false
-	btn.ZIndex = 6
+	btn.ZIndex = 7
 	btn.Parent = parent
 	addCorner(btn, 7)
-	local stroke = addStroke(btn, lightenColor(DefaultTheme.OffStroke, 0.25), 1.4)
+	local stroke = addStroke(btn, lightenColor(DefaultTheme.OffStroke, 0.35), 1.4)
 
 	local topHighlight = Instance.new("Frame")
 	topHighlight.Name = "TopBevel"
-	topHighlight.Size = UDim2.new(1, -6, 0, 2)
-	topHighlight.Position = UDim2.fromOffset(3, 2)
+	topHighlight.Size = UDim2.new(1, -8, 0, 2)
+	topHighlight.Position = UDim2.fromOffset(4, 2)
 	topHighlight.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	topHighlight.BackgroundTransparency = 0.78
+	topHighlight.BackgroundTransparency = 0.88
 	topHighlight.BorderSizePixel = 0
-	topHighlight.ZIndex = 7
+	topHighlight.ZIndex = 6
 	topHighlight.Parent = btn
 	addCorner(topHighlight, 2)
 
@@ -293,8 +309,8 @@ function SimpleAutoGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
-	local footerText = options.FooterText or options.Watermark or "Yonohub"
-	local showFooter = options.ShowFooter ~= false and tostring(footerText) ~= ""
+	local footerText = "Yonohub"
+	local showFooter = options.ShowFooter ~= false
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
@@ -389,7 +405,7 @@ function SimpleAutoGui.new(options)
 			+ contentPadTop
 			+ getLiveBarSpace()
 			+ tabBarHeight
-			+ 6
+			+ 8
 			+ activePageHeight
 			+ profileHeight
 			+ getFooterSpace()
@@ -673,7 +689,7 @@ function SimpleAutoGui.new(options)
 	liveStatsBar.ZIndex = 4
 	liveStatsBar.Parent = content
 	addCorner(liveStatsBar, 6)
-	addStroke(liveStatsBar, DefaultTheme.Stroke, 1.1)
+	addStroke(liveStatsBar, DefaultTheme.Stroke, 1.2)
 
 	local liveStatsLabel = Instance.new("TextLabel")
 	liveStatsLabel.Size = UDim2.new(1, -14, 1, 0)
@@ -724,9 +740,18 @@ function SimpleAutoGui.new(options)
 	local mainTabBtn = makeTabButton(mainTabName, 1)
 	local settingTabBtn = makeTabButton(settingTabName, 2)
 
-	local pageTopOffset = getLiveBarSpace() + tabBarHeight + 6
+	local pageTopOffset = getLiveBarSpace() + tabBarHeight + 8
 	local pageBottomReserve = (showProfile and (profileHeight + 4) or 0) + getFooterSpace()
 	local pageOffsetBottom = pageTopOffset + pageBottomReserve
+
+	local function applyPageStrokePadding(scrollFrame)
+		local p = Instance.new("UIPadding")
+		p.PaddingTop = UDim.new(0, 2)
+		p.PaddingLeft = UDim.new(0, 2)
+		p.PaddingRight = UDim.new(0, 4)
+		p.PaddingBottom = UDim.new(0, 5)
+		p.Parent = scrollFrame
+	end
 
 	local mainPage = Instance.new("ScrollingFrame")
 	mainPage.Name = "MainPage"
@@ -739,6 +764,7 @@ function SimpleAutoGui.new(options)
 	mainPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	mainPage.ZIndex = 4
 	mainPage.Parent = content
+	applyPageStrokePadding(mainPage)
 
 	local settingPage = Instance.new("ScrollingFrame")
 	settingPage.Name = "SettingPage"
@@ -752,6 +778,7 @@ function SimpleAutoGui.new(options)
 	settingPage.Visible = false
 	settingPage.ZIndex = 4
 	settingPage.Parent = content
+	applyPageStrokePadding(settingPage)
 
 	local settingList = Instance.new("UIListLayout")
 	settingList.FillDirection = Enum.FillDirection.Vertical
@@ -766,23 +793,25 @@ function SimpleAutoGui.new(options)
 	local currentHeaderBgColor = DefaultTheme.HeaderBg
 	local currentTransparencyPercent = 0
 	local toggleStyleEntries = {}
+	local rowStrokesList = {}
 
 	local function styleToggleState(entry, isOn)
 		local offBg = currentHeaderBgColor or DefaultTheme.OffBg
-		local offStroke = lightenColor(currentStrokeColor or DefaultTheme.OffStroke, 0.25)
+		local offStroke = lightenColor(currentStrokeColor or DefaultTheme.OffStroke, 0.35)
 		local onBg = currentAccentColor
 		local onStroke = lightenColor(currentAccentColor, 0.36)
 		local onLip = scaleColor(currentAccentColor, 0.45)
 		local offLip = scaleColor(offBg, 0.5)
 
 		entry.btn.Text = isOn and entry.onText or entry.offText
+		entry.btn.TextColor3 = DefaultTheme.TextMain
 		entry.btn.BackgroundColor3 = isOn and onBg or offBg
 		entry.stroke.Color = isOn and onStroke or offStroke
 		entry.lip.BackgroundColor3 = isOn and onLip or offLip
 		entry.lip.BackgroundTransparency = isOn and 0.12 or 0.35
 
 		if entry.rowStroke then
-			entry.rowStroke.Color = isOn and onStroke or (currentStrokeColor or DefaultTheme.Stroke)
+			entry.rowStroke.Color = isOn and onStroke or lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2)
 		end
 		if entry.glowStrip then
 			entry.glowStrip.BackgroundColor3 = onStroke
@@ -799,15 +828,17 @@ function SimpleAutoGui.new(options)
 	-- === ISI TAB 1: AUTO PLAY ROW + ANTI-AFK ROW ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
-	row.Size = UDim2.new(1, 0, 0, 46)
+	row.Size = UDim2.new(1, -6, 0, 46)
 	row.Position = UDim2.fromOffset(0, 0)
 	row.BackgroundColor3 = DefaultTheme.RowBg
 	row.BorderSizePixel = 0
-	row.ClipsDescendants = true
+	row.ClipsDescendants = false
 	row.ZIndex = 4
 	row.Parent = mainPage
 	addCorner(row, 9)
-	local mainRowStroke = addStroke(row, DefaultTheme.Stroke, 1.1)
+	local mainRowStroke = addStroke(row, lightenColor(DefaultTheme.Stroke, 0.2), 1.2)
+	table.insert(rowStrokesList, mainRowStroke)
+	local mainRippleClip = createRippleClip(row)
 
 	local mainGlowStrip = Instance.new("Frame")
 	mainGlowStrip.Name = "MainGlowStrip"
@@ -836,15 +867,17 @@ function SimpleAutoGui.new(options)
 
 	local antiAfkRow = Instance.new("Frame")
 	antiAfkRow.Name = "AntiAfkRow"
-	antiAfkRow.Size = UDim2.new(1, 0, 0, 42)
+	antiAfkRow.Size = UDim2.new(1, -6, 0, 42)
 	antiAfkRow.Position = UDim2.fromOffset(0, 52)
 	antiAfkRow.BackgroundColor3 = DefaultTheme.RowBg
 	antiAfkRow.BorderSizePixel = 0
-	antiAfkRow.ClipsDescendants = true
+	antiAfkRow.ClipsDescendants = false
 	antiAfkRow.ZIndex = 4
 	antiAfkRow.Parent = mainPage
 	addCorner(antiAfkRow, 9)
-	local antiAfkRowStroke = addStroke(antiAfkRow, DefaultTheme.Stroke, 1.1)
+	local antiAfkRowStroke = addStroke(antiAfkRow, lightenColor(DefaultTheme.Stroke, 0.2), 1.2)
+	table.insert(rowStrokesList, antiAfkRowStroke)
+	local antiAfkRippleClip = createRippleClip(antiAfkRow)
 
 	local antiAfkGlow = Instance.new("Frame")
 	antiAfkGlow.Size = UDim2.new(0, 3, 1, -10)
@@ -874,13 +907,13 @@ function SimpleAutoGui.new(options)
 	local themeCard = Instance.new("Frame")
 	themeCard.Name = "ThemeCard"
 	themeCard.LayoutOrder = 1
-	themeCard.Size = UDim2.new(1, 0, 0, 82)
+	themeCard.Size = UDim2.new(1, -6, 0, 82)
 	themeCard.BackgroundColor3 = DefaultTheme.RowBg
 	themeCard.BorderSizePixel = 0
 	themeCard.ZIndex = 4
 	themeCard.Parent = settingPage
 	addCorner(themeCard, 9)
-	addStroke(themeCard, DefaultTheme.Stroke, 1.1)
+	table.insert(rowStrokesList, addStroke(themeCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
 	local themeTitle = Instance.new("TextLabel")
 	themeTitle.Size = UDim2.new(1, -110, 0, 16)
@@ -960,13 +993,13 @@ function SimpleAutoGui.new(options)
 	local opacityCard = Instance.new("Frame")
 	opacityCard.Name = "OpacityCard"
 	opacityCard.LayoutOrder = 2
-	opacityCard.Size = UDim2.new(1, 0, 0, 38)
+	opacityCard.Size = UDim2.new(1, -6, 0, 38)
 	opacityCard.BackgroundColor3 = DefaultTheme.RowBg
 	opacityCard.BorderSizePixel = 0
 	opacityCard.ZIndex = 4
 	opacityCard.Parent = settingPage
 	addCorner(opacityCard, 8)
-	addStroke(opacityCard, DefaultTheme.Stroke, 1.1)
+	table.insert(rowStrokesList, addStroke(opacityCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
 	local opacityLabel = Instance.new("TextLabel")
 	opacityLabel.Size = UDim2.new(1, -16, 0, 15)
@@ -1000,13 +1033,13 @@ function SimpleAutoGui.new(options)
 	local miscCard = Instance.new("Frame")
 	miscCard.Name = "MiscCard"
 	miscCard.LayoutOrder = 3
-	miscCard.Size = UDim2.new(1, 0, 0, 38)
+	miscCard.Size = UDim2.new(1, -6, 0, 38)
 	miscCard.BackgroundColor3 = DefaultTheme.RowBg
 	miscCard.BorderSizePixel = 0
 	miscCard.ZIndex = 4
 	miscCard.Parent = settingPage
 	addCorner(miscCard, 8)
-	addStroke(miscCard, DefaultTheme.Stroke, 1.1)
+	table.insert(rowStrokesList, addStroke(miscCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
 	local toastToggleBtn = Instance.new("TextButton")
 	toastToggleBtn.Name = "ToastToggleBtn"
@@ -1041,13 +1074,13 @@ function SimpleAutoGui.new(options)
 	local extraSettingCard = Instance.new("Frame")
 	extraSettingCard.Name = "ExtraSettingCard"
 	extraSettingCard.LayoutOrder = 4
-	extraSettingCard.Size = UDim2.new(1, 0, 0, 32)
+	extraSettingCard.Size = UDim2.new(1, -6, 0, 32)
 	extraSettingCard.BackgroundColor3 = DefaultTheme.RowBg
 	extraSettingCard.BorderSizePixel = 0
 	extraSettingCard.ZIndex = 4
 	extraSettingCard.Parent = settingPage
 	addCorner(extraSettingCard, 8)
-	addStroke(extraSettingCard, DefaultTheme.Stroke, 1.1)
+	table.insert(rowStrokesList, addStroke(extraSettingCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
 	local sideLightToggleBtn = Instance.new("TextButton")
 	sideLightToggleBtn.Name = "SideLightToggleBtn"
@@ -1082,13 +1115,13 @@ function SimpleAutoGui.new(options)
 	local gfxSettingCard = Instance.new("Frame")
 	gfxSettingCard.Name = "GfxSettingCard"
 	gfxSettingCard.LayoutOrder = 5
-	gfxSettingCard.Size = UDim2.new(1, 0, 0, 32)
+	gfxSettingCard.Size = UDim2.new(1, -6, 0, 32)
 	gfxSettingCard.BackgroundColor3 = DefaultTheme.RowBg
 	gfxSettingCard.BorderSizePixel = 0
 	gfxSettingCard.ZIndex = 4
 	gfxSettingCard.Parent = settingPage
 	addCorner(gfxSettingCard, 8)
-	addStroke(gfxSettingCard, DefaultTheme.Stroke, 1.1)
+	table.insert(rowStrokesList, addStroke(gfxSettingCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
 	local fpsCapBtn = Instance.new("TextButton")
 	fpsCapBtn.Name = "FpsCapBtn"
@@ -1123,13 +1156,13 @@ function SimpleAutoGui.new(options)
 	local statsSettingCard = Instance.new("Frame")
 	statsSettingCard.Name = "StatsSettingCard"
 	statsSettingCard.LayoutOrder = 6
-	statsSettingCard.Size = UDim2.new(1, 0, 0, 32)
+	statsSettingCard.Size = UDim2.new(1, -6, 0, 32)
 	statsSettingCard.BackgroundColor3 = DefaultTheme.RowBg
 	statsSettingCard.BorderSizePixel = 0
 	statsSettingCard.ZIndex = 4
 	statsSettingCard.Parent = settingPage
 	addCorner(statsSettingCard, 8)
-	addStroke(statsSettingCard, DefaultTheme.Stroke, 1.1)
+	table.insert(rowStrokesList, addStroke(statsSettingCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
 	local liveStatsToggleBtn = Instance.new("TextButton")
 	liveStatsToggleBtn.Name = "LiveStatsToggleBtn"
@@ -1191,7 +1224,7 @@ function SimpleAutoGui.new(options)
 		profileCard.ZIndex = 4
 		profileCard.Parent = content
 		addCorner(profileCard, 8)
-		addStroke(profileCard, DefaultTheme.Stroke, 1.1)
+		table.insert(rowStrokesList, addStroke(profileCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
 		avatarImg = Instance.new("ImageLabel")
 		avatarImg.Name = "AvatarImage"
@@ -1241,7 +1274,7 @@ function SimpleAutoGui.new(options)
 		footerLabel.Size = UDim2.new(1, 0, 0, footerHeight)
 		footerLabel.Position = UDim2.new(0, 0, 1, -footerHeight)
 		footerLabel.BackgroundTransparency = 1
-		footerLabel.Text = tostring(footerText)
+		footerLabel.Text = "Yonohub"
 		footerLabel.TextColor3 = DefaultTheme.TextMuted
 		footerLabel.TextXAlignment = Enum.TextXAlignment.Center
 		footerLabel.TextTruncate = Enum.TextTruncate.AtEnd
@@ -1392,7 +1425,7 @@ function SimpleAutoGui.new(options)
 	local function applyLiveStatsVisibility()
 		liveStatsBar.Visible = showLiveStats
 		liveStatsToggleBtn.Text = "Stats: " .. (showLiveStats and "ON" or "OFF")
-		local topOff = getLiveBarSpace() + tabBarHeight + 6
+		local topOff = getLiveBarSpace() + tabBarHeight + 8
 		local botOff = topOff + pageBottomReserve
 		tabBar.Position = UDim2.fromOffset(0, getLiveBarSpace())
 		mainPage.Position = UDim2.fromOffset(0, topOff)
@@ -1442,10 +1475,11 @@ function SimpleAutoGui.new(options)
 		applyMinimizeState(false)
 	end)
 
-	local function spawnRipple(targetRow, xPos)
+	local function spawnRipple(clipParent, xPos)
+		if not clipParent or not clipParent.Parent then return end
 		local scaleVal = uiScale.Scale > 0 and uiScale.Scale or 1
-		local localX = xPos and ((xPos - targetRow.AbsolutePosition.X) / scaleVal) or (targetRow.AbsoluteSize.X * 0.8)
-		local localY = targetRow.AbsoluteSize.Y * 0.5
+		local localX = xPos and ((xPos - clipParent.AbsolutePosition.X) / scaleVal) or (clipParent.AbsoluteSize.X * 0.8)
+		local localY = clipParent.AbsoluteSize.Y * 0.5
 		local ripple = Instance.new("Frame")
 		ripple.AnchorPoint = Vector2.new(0.5, 0.5)
 		ripple.Position = UDim2.fromOffset(localX, localY)
@@ -1454,7 +1488,7 @@ function SimpleAutoGui.new(options)
 		ripple.BackgroundTransparency = 0.55
 		ripple.BorderSizePixel = 0
 		ripple.ZIndex = 3
-		ripple.Parent = targetRow
+		ripple.Parent = clipParent
 		addCorner(ripple, 200)
 
 		local rTween = tween(ripple, {
@@ -1748,10 +1782,10 @@ function SimpleAutoGui.new(options)
 	end
 
 	function controller:SetFooterText(newText)
-		footerText = tostring(newText or "")
+		footerText = tostring(newText or "Yonohub")
 		if footerLabel then
-			footerLabel.Text = footerText
-			footerLabel.Visible = footerText ~= ""
+			footerLabel.Text = footerText ~= "" and footerText or "Yonohub"
+			footerLabel.Visible = true
 		end
 	end
 
@@ -1873,12 +1907,17 @@ function SimpleAutoGui.new(options)
 			currentStrokeColor = themeData.Stroke
 			panelStroke.Color = themeData.Stroke
 			minimizeBtnStroke.Color = lightenColor(themeData.Stroke, 0.25)
+			for _, rStroke in ipairs(rowStrokesList) do
+				if rStroke and rStroke.Parent then
+					rStroke.Color = lightenColor(themeData.Stroke, 0.2)
+				end
+			end
 			for _, uStroke in ipairs(settingUtilityStrokes) do
 				uStroke.Color = lightenColor(themeData.Stroke, 0.25)
 			end
 			if profileCard then
 				local pStroke = profileCard:FindFirstChildOfClass("UIStroke")
-				if pStroke then pStroke.Color = themeData.Stroke end
+				if pStroke then pStroke.Color = lightenColor(themeData.Stroke, 0.2) end
 			end
 		end
 		refreshSideLightColors()
@@ -1958,16 +1997,18 @@ function SimpleAutoGui.new(options)
 
 		local tRow = Instance.new("Frame")
 		tRow.Name = "Toggle_" .. id
-		tRow.Size = UDim2.new(1, 0, 0, rowHeight)
+		tRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		tRow.Position = UDim2.fromOffset(0, yPos)
 		tRow.BackgroundColor3 = row.BackgroundColor3
 		tRow.BorderSizePixel = 0
-		tRow.ClipsDescendants = true
+		tRow.ClipsDescendants = false
 		tRow.ZIndex = 4
 		tRow.Parent = targetParent
 		addCorner(tRow, 9)
-		local tRowStroke = addStroke(tRow, DefaultTheme.Stroke, 1.1)
+		local tRowStroke = addStroke(tRow, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1.2)
+		table.insert(rowStrokesList, tRowStroke)
 		table.insert(extraToggleRows, tRow)
+		local tRippleClip = createRippleClip(tRow)
 
 		local tGlow = Instance.new("Frame")
 		tGlow.Size = UDim2.new(0, 3, 1, -10)
@@ -2017,7 +2058,7 @@ function SimpleAutoGui.new(options)
 			currentToggleState = not currentToggleState
 			paintToggle()
 			bounceButton(tBtn, 0.84, tLip)
-			spawnRipple(tRow, xPos)
+			spawnRipple(tRippleClip, xPos)
 			notify(text .. (currentToggleState and (" " .. onText) or (" " .. offText)))
 			if type(onChanged) == "function" then
 				task.spawn(safeCall, onChanged, currentToggleState)
@@ -2054,16 +2095,17 @@ function SimpleAutoGui.new(options)
 
 		local aRow = Instance.new("Frame")
 		aRow.Name = "Button_" .. id
-		aRow.Size = UDim2.new(1, 0, 0, rowHeight)
+		aRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		aRow.Position = UDim2.fromOffset(0, yPos)
 		aRow.BackgroundColor3 = row.BackgroundColor3
 		aRow.BorderSizePixel = 0
-		aRow.ClipsDescendants = true
+		aRow.ClipsDescendants = false
 		aRow.ZIndex = 4
 		aRow.Parent = targetParent
 		addCorner(aRow, 9)
-		addStroke(aRow, DefaultTheme.Stroke, 1.1)
+		table.insert(rowStrokesList, addStroke(aRow, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1.2))
 		table.insert(extraActionRows, aRow)
+		local aRippleClip = createRippleClip(aRow)
 
 		local aLabel = Instance.new("TextLabel")
 		aLabel.Size = UDim2.new(1, -92, 1, 0)
@@ -2096,7 +2138,7 @@ function SimpleAutoGui.new(options)
 
 		bindSafeTap(aRow, aBtn, function(xPos)
 			bounceButton(aBtn, 0.85)
-			spawnRipple(aRow, xPos)
+			spawnRipple(aRippleClip, xPos)
 			if type(onClick) == "function" then
 				task.spawn(safeCall, onClick)
 			end
@@ -2123,14 +2165,14 @@ function SimpleAutoGui.new(options)
 
 		local lRow = Instance.new("Frame")
 		lRow.Name = "Label_" .. id
-		lRow.Size = UDim2.new(1, 0, 0, rowHeight)
+		lRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		lRow.Position = UDim2.fromOffset(0, yPos)
 		lRow.BackgroundColor3 = row.BackgroundColor3
 		lRow.BorderSizePixel = 0
 		lRow.ZIndex = 4
 		lRow.Parent = targetParent
 		addCorner(lRow, 8)
-		addStroke(lRow, DefaultTheme.Stroke, 1.1)
+		table.insert(rowStrokesList, addStroke(lRow, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1.2))
 		table.insert(extraLabels, lRow)
 
 		local lText = Instance.new("TextLabel")
@@ -2177,14 +2219,14 @@ function SimpleAutoGui.new(options)
 
 		local sRow = Instance.new("Frame")
 		sRow.Name = "Slider_" .. id
-		sRow.Size = UDim2.new(1, 0, 0, rowHeight)
+		sRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		sRow.Position = UDim2.fromOffset(0, yPos)
 		sRow.BackgroundColor3 = row.BackgroundColor3
 		sRow.BorderSizePixel = 0
 		sRow.ZIndex = 4
 		sRow.Parent = mainPage
 		addCorner(sRow, 8)
-		addStroke(sRow, DefaultTheme.Stroke, 1.1)
+		table.insert(rowStrokesList, addStroke(sRow, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1.2))
 		table.insert(sliderRows, sRow)
 
 		local sLabel = Instance.new("TextLabel")
@@ -2424,14 +2466,14 @@ function SimpleAutoGui.new(options)
 
 	bindSafeTap(row, btn, function(xPos)
 		bounceButton(btn, 0.84, btnLip)
-		spawnRipple(row, xPos)
+		spawnRipple(mainRippleClip, xPos)
 		controller:SetState(not state, true)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
 	end)
 
 	bindSafeTap(antiAfkRow, antiAfkBtn, function(xPos)
 		bounceButton(antiAfkBtn, 0.84, antiAfkBtnLip)
-		spawnRipple(antiAfkRow, xPos)
+		spawnRipple(antiAfkRippleClip, xPos)
 		controller:SetAntiAFK(not antiAfkEnabled, true)
 		notify("Anti-AFK: " .. (antiAfkEnabled and "ON" or "OFF"))
 	end)
