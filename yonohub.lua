@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
 
 local SimpleAutoGui = {}
 SimpleAutoGui.__index = SimpleAutoGui
@@ -90,6 +91,69 @@ local function tween(inst, props, duration, style, dir)
 	return t
 end
 
+local function bounceButton(btn, downScale)
+	if not btn or not btn.Parent then return end
+	local scaleInst = btn:FindFirstChildOfClass("UIScale")
+	if not scaleInst then
+		scaleInst = Instance.new("UIScale")
+		scaleInst.Scale = 1
+		scaleInst.Parent = btn
+	end
+	scaleInst.Scale = downScale or 0.88
+	tween(scaleInst, { Scale = 1 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+end
+
+-- === SAVE / LOAD SETTINGS (FILE EXECUTOR + FALLBACK MEMORY) ===
+local function getEnvTable()
+	if type(getgenv) == "function" then
+		local ok, env = pcall(getgenv)
+		if ok and type(env) == "table" then
+			return env
+		end
+	end
+	return nil
+end
+
+local function loadSavedSettings(saveKey)
+	local filePath = "SimpleAutoGui_" .. tostring(saveKey) .. ".json"
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local okExists, exists = pcall(isfile, filePath)
+		if okExists and exists then
+			local okRead, raw = pcall(readfile, filePath)
+			if okRead and type(raw) == "string" and raw ~= "" then
+				local okDecode, decoded = pcall(function()
+					return HttpService:JSONDecode(raw)
+				end)
+				if okDecode and type(decoded) == "table" then
+					return decoded
+				end
+			end
+		end
+	end
+
+	local env = getEnvTable()
+	if env and type(env._SimpleAutoGuiSaved) == "table" and type(env._SimpleAutoGuiSaved[saveKey]) == "table" then
+		return env._SimpleAutoGuiSaved[saveKey]
+	end
+	return nil
+end
+
+local function persistSavedSettings(saveKey, data)
+	local filePath = "SimpleAutoGui_" .. tostring(saveKey) .. ".json"
+	local okEncode, encoded = pcall(function()
+		return HttpService:JSONEncode(data)
+	end)
+	if okEncode and type(writefile) == "function" then
+		pcall(writefile, filePath, encoded)
+	end
+
+	local env = getEnvTable()
+	if env then
+		env._SimpleAutoGuiSaved = env._SimpleAutoGuiSaved or {}
+		env._SimpleAutoGuiSaved[saveKey] = data
+	end
+end
+
 function SimpleAutoGui.new(options)
 	options = options or {}
 
@@ -106,6 +170,18 @@ function SimpleAutoGui.new(options)
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
+	local saveThemeEnabled = options.SaveTheme ~= false
+	local saveKey = options.SaveKey or tostring(game.PlaceId)
+
+	local savedData = saveThemeEnabled and loadSavedSettings(saveKey) or nil
+	if savedData then
+		if type(savedData.ShowToast) == "boolean" then
+			showToast = savedData.ShowToast
+		end
+		if type(savedData.ShowFloatingButton) == "boolean" then
+			showFloatingButton = savedData.ShowFloatingButton
+		end
+	end
 
 	local existing = playerGui:FindFirstChild("SimpleAutoGui")
 	if existing then
@@ -200,7 +276,7 @@ function SimpleAutoGui.new(options)
 	headerFix.BackgroundColor3 = DefaultTheme.HeaderBg
 	headerFix.BorderSizePixel = 0
 	headerFix.ZIndex = 3
-	headerFix.Parent = header
+	header.Parent = header
 
 	local accentBar = Instance.new("Frame")
 	accentBar.Size = UDim2.fromOffset(4, 18)
@@ -337,6 +413,7 @@ function SimpleAutoGui.new(options)
 
 	local isMinimized = false
 	minimizeBtn.MouseButton1Click:Connect(function()
+		bounceButton(minimizeBtn, 0.86)
 		isMinimized = not isMinimized
 		content.Visible = not isMinimized
 		minimizeBtn.Text = isMinimized and "+" or "-"
@@ -379,7 +456,7 @@ function SimpleAutoGui.new(options)
 	addCorner(btn, 7)
 	local btnStroke = addStroke(btn, initialState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
 
-	-- === ISI TAB 2: SETTING (TEMA + TRANSPARANSI + TOAST + FLOATING) ===
+	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
 	themeCard.Name = "ThemeCard"
 	themeCard.LayoutOrder = 1
@@ -407,7 +484,7 @@ function SimpleAutoGui.new(options)
 	activeThemeBadge.Size = UDim2.new(1, -110, 0, 14)
 	activeThemeBadge.Position = UDim2.fromOffset(10, 21)
 	activeThemeBadge.BackgroundTransparency = 1
-	activeThemeBadge.Text = "Active: Default"
+	activeThemeBadge.Text = "Active: Default (Saved)"
 	activeThemeBadge.TextColor3 = DefaultTheme.TextMuted
 	activeThemeBadge.TextXAlignment = Enum.TextXAlignment.Left
 	activeThemeBadge.Font = Enum.Font.Gotham
@@ -612,7 +689,7 @@ function SimpleAutoGui.new(options)
 		h.Size = size
 		h.Position = pos
 		h.BackgroundColor3 = DefaultTheme.Accent
-		h.BackgroundTransparency = 1 -- transparan saat tidak di-drag, terlihat samar saat hover
+		h.BackgroundTransparency = 1
 		h.BorderSizePixel = 0
 		h.ZIndex = zIdx or 8
 		h.Parent = frame
@@ -626,27 +703,9 @@ function SimpleAutoGui.new(options)
 		return h
 	end
 
-	-- Sisi kanan (lebar)
-	local rightHandle = makeResizeHandle(
-		"ResizeRight",
-		UDim2.new(0, 7, 1, -24),
-		UDim2.new(1, -7, 0, 12),
-		8
-	)
-	-- Sisi atas (tinggi dari atas)
-	local topHandle = makeResizeHandle(
-		"ResizeTop",
-		UDim2.new(1, -44, 0, 5),
-		UDim2.new(0, 8, 0, 0),
-		8
-	)
-	-- Sisi bawah (tinggi dari bawah)
-	local bottomHandle = makeResizeHandle(
-		"ResizeBottom",
-		UDim2.new(1, -24, 0, 7),
-		UDim2.new(0, 12, 1, -7),
-		8
-	)
+	local rightHandle = makeResizeHandle("ResizeRight", UDim2.new(0, 7, 1, -24), UDim2.new(1, -7, 0, 12), 8)
+	local topHandle = makeResizeHandle("ResizeTop", UDim2.new(1, -44, 0, 5), UDim2.new(0, 8, 0, 0), 8)
+	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 7), UDim2.new(0, 12, 1, -7), 8)
 
 	-- Ripple & Toast
 	local function spawnRipple(xPos)
@@ -718,9 +777,20 @@ function SimpleAutoGui.new(options)
 	local state = initialState
 	local customStatus = nil
 	local currentThemeName = "Default"
+	local currentTransparencyPercent = 0
 	local activeTabIndex = 1
 	local sliderFills = {}
 	local sliderRows = {}
+
+	local function saveSettingsNow()
+		if not saveThemeEnabled then return end
+		persistSavedSettings(saveKey, {
+			Theme = currentThemeName,
+			Transparency = currentTransparencyPercent,
+			ShowToast = showToast,
+			ShowFloatingButton = showFloatingButton,
+		})
+	end
 
 	local function refreshTabVisual()
 		local onMain = activeTabIndex == 1
@@ -740,7 +810,7 @@ function SimpleAutoGui.new(options)
 			cBtn.BackgroundColor3 = selected and accentBar.BackgroundColor3 or (ColorThemes[currentThemeName] and ColorThemes[currentThemeName].RowBg or DefaultTheme.RowBg)
 			cBtn.TextColor3 = selected and DefaultTheme.TextMain or DefaultTheme.TextMuted
 		end
-		activeThemeBadge.Text = "Active: " .. currentThemeName
+		activeThemeBadge.Text = "Active: " .. currentThemeName .. (saveThemeEnabled and " (Saved)" or "")
 	end
 
 	local function refreshVisual()
@@ -805,7 +875,7 @@ function SimpleAutoGui.new(options)
 		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
 	end
 
-	function controller:SetTheme(themeNameOrTable)
+	function controller:SetTheme(themeNameOrTable, shouldSave)
 		local t = type(themeNameOrTable) == "table" and themeNameOrTable or ColorThemes[themeNameOrTable]
 		if not t then return false end
 		if type(themeNameOrTable) == "string" then
@@ -855,6 +925,9 @@ function SimpleAutoGui.new(options)
 		end
 		refreshTabVisual()
 		refreshChipVisual()
+		if shouldSave ~= false then
+			saveSettingsNow()
+		end
 		return true
 	end
 
@@ -865,14 +938,16 @@ function SimpleAutoGui.new(options)
 	function controller:NextTheme()
 		local idx = table.find(ThemeOrder, currentThemeName) or 1
 		local nextName = ThemeOrder[(idx % #ThemeOrder) + 1]
-		self:SetTheme(nextName)
+		self:SetTheme(nextName, true)
 		return nextName
 	end
 
-	function controller:SetTransparency(percent)
-		local p = math.clamp((tonumber(percent) or 0) / 100, 0, 0.9)
+	function controller:SetTransparency(percent, shouldSave)
+		local pct = math.clamp(tonumber(percent) or 0, 0, 90)
+		currentTransparencyPercent = pct
+		local p = pct / 100
 		opacityFill.Size = UDim2.fromScale(p / 0.9, 1)
-		opacityLabel.Text = ("Transparency: %d%%"):format(math.floor(p * 100 + 0.5))
+		opacityLabel.Text = ("Transparency: %d%%"):format(math.floor(pct + 0.5))
 
 		frame.BackgroundTransparency = p
 		header.BackgroundTransparency = p
@@ -886,6 +961,9 @@ function SimpleAutoGui.new(options)
 		end
 		for idx, sh in ipairs(shadows) do
 			sh.BackgroundTransparency = math.clamp(0.3 + (idx - 1) * 0.16 + p * 0.5, 0, 1)
+		end
+		if shouldSave ~= false then
+			saveSettingsNow()
 		end
 	end
 
@@ -1011,7 +1089,7 @@ function SimpleAutoGui.new(options)
 	local draggingOpacity = nil
 	local function applyOpacityX(xPos)
 		local r = math.clamp((xPos - opacityTrack.AbsolutePosition.X) / math.max(opacityTrack.AbsoluteSize.X, 1), 0, 1)
-		controller:SetTransparency(r * 90)
+		controller:SetTransparency(r * 90, true)
 	end
 	opacityCard.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -1032,58 +1110,98 @@ function SimpleAutoGui.new(options)
 	end))
 
 	toastToggleBtn.MouseButton1Click:Connect(function()
+		bounceButton(toastToggleBtn, 0.88)
 		showToast = not showToast
 		toastToggleBtn.Text = "Toast: " .. (showToast and "ON" or "OFF")
+		saveSettingsNow()
 		if showToast then
 			notify("Toast diaktifkan")
 		end
 	end)
 
 	floatToggleBtn.MouseButton1Click:Connect(function()
+		bounceButton(floatToggleBtn, 0.88)
 		showFloatingButton = not showFloatingButton
 		floatToggleBtn.Text = "Float Btn: " .. (showFloatingButton and "ON" or "OFF")
 		if floatBtnRef then
 			floatBtnRef.Visible = showFloatingButton
 		end
+		saveSettingsNow()
 	end)
 
 	mainTabBtn.MouseButton1Click:Connect(function()
+		bounceButton(mainTabBtn, 0.9)
 		controller:SelectTab(1)
 	end)
 	settingTabBtn.MouseButton1Click:Connect(function()
+		bounceButton(settingTabBtn, 0.9)
 		controller:SelectTab(2)
 	end)
 
 	nextThemeBtn.MouseButton1Click:Connect(function()
+		bounceButton(nextThemeBtn, 0.88)
 		local picked = controller:NextTheme()
 		notify("Theme: " .. picked)
 	end)
 	for tName, cBtn in pairs(chipButtons) do
 		cBtn.MouseButton1Click:Connect(function()
-			if controller:SetTheme(tName) then
+			bounceButton(cBtn, 0.88)
+			if controller:SetTheme(tName, true) then
 				notify("Theme: " .. tName)
 			end
 		end)
 	end
 
+	-- === TOGGLE ANTI KE-GESER + BOUNCE ===
 	local lastToggleClock = 0
-	local function toggle(inputPos)
+	local function triggerToggle(xPos)
 		local now = os.clock()
-		if now - lastToggleClock < 0.05 then return end
+		if now - lastToggleClock < 0.14 then return end
 		lastToggleClock = now
 
-		spawnRipple(inputPos and inputPos.X or nil)
+		bounceButton(btn, 0.84)
+		spawnRipple(xPos)
 		controller:SetState(not state, true)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
 	end
 
-	btn.MouseButton1Click:Connect(function()
-		toggle()
+	-- Tombol ON/OFF pakai Activated (lebih bersih saat tap/klik, bukan sekadar sentuh geser)
+	btn.Activated:Connect(function()
+		triggerToggle(nil)
 	end)
+
+	-- Area row hanya trigger kalau jari/mouse tidak digeser > 8px (biar swipe/scroll aman)
+	local rowPressInput = nil
+	local rowPressStart = nil
+	local rowMovedTooFar = false
+	local TAP_SLOP = 8
 
 	row.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			toggle(input.Position)
+			rowPressInput = input
+			rowPressStart = input.Position
+			rowMovedTooFar = false
+		end
+	end)
+
+	row.InputChanged:Connect(function(input)
+		if rowPressInput and input == rowPressInput and rowPressStart then
+			if (input.Position - rowPressStart).Magnitude > TAP_SLOP then
+				rowMovedTooFar = true
+			end
+		end
+	end)
+
+	row.InputEnded:Connect(function(input)
+		if rowPressInput and input == rowPressInput then
+			local wasTap = not rowMovedTooFar
+			local endPos = input.Position
+			rowPressInput = nil
+			rowPressStart = nil
+			rowMovedTooFar = false
+			if wasTap then
+				triggerToggle(endPos.X)
+			end
 		end
 	end)
 
@@ -1103,7 +1221,7 @@ function SimpleAutoGui.new(options)
 	end)
 
 	-- Resize sisi kanan, atas, dan bawah
-	local resizeMode = nil -- "right" | "top" | "bottom"
+	local resizeMode = nil
 	local resizeInputObj = nil
 	local resizeStartPos = nil
 	local startWidth = panelWidth
@@ -1183,8 +1301,13 @@ function SimpleAutoGui.new(options)
 		end
 	end))
 
-	if options.Theme then
-		controller:SetTheme(options.Theme)
+	-- Terapkan tema tersimpan jika ada, lalu timpa jika options.Theme eksplisit diberikan
+	local initialTheme = (savedData and savedData.Theme) or options.Theme
+	if initialTheme then
+		controller:SetTheme(initialTheme, false)
+	end
+	if savedData and type(savedData.Transparency) == "number" then
+		controller:SetTransparency(savedData.Transparency, false)
 	end
 
 	local floatBtn = Instance.new("TextButton")
@@ -1205,6 +1328,7 @@ function SimpleAutoGui.new(options)
 	floatBtnRef = floatBtn
 
 	floatBtn.MouseButton1Click:Connect(function()
+		bounceButton(floatBtn, 0.85)
 		controller:SetVisible(not root.Visible)
 	end)
 
