@@ -7,14 +7,19 @@ local RunService = game:GetService("RunService")
 
 local Library = {}
 
+local function pilihFont(namaEnum, fallback)
+	local ok, val = pcall(function() return Enum.Font[namaEnum] end)
+	return (ok and val) or fallback
+end
+
 function Library.new(opsi)
 	opsi = opsi or {}
-	local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.3"
+	local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.4"
 	local NAMA = "Panel3D"
-	local FONT_JUDUL = Enum.Font.GothamBold
-	local FONT_ISI = Enum.Font.GothamMedium
+	local FONT_JUDUL = pilihFont("BuilderSansBold", Enum.Font.GothamBold)
+	local FONT_ISI = pilihFont("BuilderSansMedium", Enum.Font.GothamMedium)
 	local resetSkala
-	local L, T, TH = 260, 476, 52
+	local L, T, TH = 264, 476, 52
 	local lebar, tinggi = L, T
 
 	local C = {
@@ -24,7 +29,7 @@ function Library.new(opsi)
 		garis = Color3.fromRGB(55, 60, 72),
 		aksen = Color3.fromRGB(76, 141, 255),
 		teks = Color3.fromRGB(236, 238, 243),
-		redup = Color3.fromRGB(140, 147, 162),
+		redup = Color3.fromRGB(145, 152, 168),
 		merah = Color3.fromRGB(224, 82, 92),
 	}
 
@@ -153,7 +158,7 @@ function Library.new(opsi)
 		toastAktif = t
 		sudut(t, 8)
 		buat("UIStroke", {Color = C.aksen}, t)
-		local lbl = label(t, teks, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(12, 0), C.teks, 12)
+		local lbl = label(t, teks, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
 		lbl.TextTruncate = Enum.TextTruncate.AtEnd
 		tween(t, {Position = UDim2.new(1, -238, 1, -60)})
 		task.delay(1.8, function()
@@ -291,7 +296,7 @@ function Library.new(opsi)
 	local function buatTab(nama, urut)
 		local tab = buat("TextButton", {
 			Text = nama, LayoutOrder = urut,
-			BackgroundColor3 = C.kartu, TextColor3 = C.redup, TextSize = 12,
+			BackgroundColor3 = C.kartu, TextColor3 = C.redup, TextSize = 13,
 			Font = FONT_JUDUL, AutoButtonColor = false,
 		}, barTab)
 		sudut(tab, 7)
@@ -312,7 +317,7 @@ function Library.new(opsi)
 		local kotakCari = buat("TextBox", {
 			Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0),
 			BackgroundTransparency = 1, Text = "", PlaceholderText = "Cari fitur...",
-			PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 12,
+			PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 13,
 			Font = FONT_ISI, ClearTextOnFocus = false,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, barCari)
@@ -425,7 +430,7 @@ function Library.new(opsi)
 	local function baris(hal, teks, daftarItem)
 		local _, b = buatWadah(hal, 40, teks, daftarItem)
 		if teks and teks ~= "" then
-			local lbl = label(b, teks, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(12, 0), C.teks, 12)
+			local lbl = label(b, teks, UDim2.new(1, -56, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
 			lbl.TextTruncate = Enum.TextTruncate.AtEnd
 		end
 		return b
@@ -502,7 +507,7 @@ function Library.new(opsi)
 		local b = baris(hal, "", daftarItem)
 		b.Parent.Size = UDim2.new(1, -8, 0, 45)
 		local judul = label(b, teks .. ": " .. awal .. satuan, UDim2.new(1, -24, 0, 18),
-			UDim2.fromOffset(12, 5), C.teks, 12)
+			UDim2.fromOffset(12, 5), C.teks, 13)
 		judul.TextTruncate = Enum.TextTruncate.AtEnd
 
 		local jalur = buat("Frame", {
@@ -597,7 +602,7 @@ function Library.new(opsi)
 			Size = UDim2.new(1, -8, 0, 20), BackgroundTransparency = 1, LayoutOrder = urutan,
 		}, hal)
 		if judulTeks and judulTeks ~= "" then
-			local lbl = label(wadah, judulTeks:upper(), UDim2.new(1, -8, 1, 0), UDim2.fromOffset(4, 0), C.aksen, 10, FONT_JUDUL)
+			local lbl = label(wadah, judulTeks:upper(), UDim2.new(1, -8, 1, 0), UDim2.fromOffset(4, 0), C.aksen, 11, FONT_JUDUL)
 			buat("Frame", {
 				Size = UDim2.new(1, -8, 0, 1), Position = UDim2.new(0, 4, 1, -2),
 				BackgroundColor3 = C.garis,
@@ -676,7 +681,7 @@ function Library.new(opsi)
 		sudut(b, 8)
 		buat("UIStroke", {Color = C.garis}, b)
 
-		label(b, teks, UDim2.new(0.52, -12, 1, 0), UDim2.fromOffset(12, 0), C.teks, 12, FONT_JUDUL)
+		label(b, teks, UDim2.new(0.52, -12, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13, FONT_JUDUL)
 		local lblNilai = label(b, tostring(terpilih), UDim2.new(0.44, -18, 1, 0), UDim2.new(0.52, 0, 0, 0), C.aksen, 12)
 		lblNilai.TextXAlignment = Enum.TextXAlignment.Right
 		lblNilai.TextTruncate = Enum.TextTruncate.AtEnd
@@ -869,7 +874,7 @@ function Library.new(opsi)
 	}, profil)
 	sudut(titik, 5)
 	local nama = label(profil, pemain.DisplayName, UDim2.new(1, -60, 0, 18),
-		UDim2.fromOffset(52, 7), C.teks, 12, FONT_JUDUL)
+		UDim2.fromOffset(52, 7), C.teks, 13, FONT_JUDUL)
 	local akun = label(profil, "@" .. pemain.Name, UDim2.new(1, -60, 0, 14),
 		UDim2.fromOffset(52, 26), C.redup, 11)
 	nama.TextTruncate = Enum.TextTruncate.AtEnd
@@ -974,6 +979,7 @@ function Library.new(opsi)
 
 	terapkanTampilan = function()
 		latarGambar.ImageTransparency = pudar
+		local pakaiGambar = latarGambar.Visible
 		for _, o in ipairs(root:GetDescendants()) do
 			if o:IsA("GuiObject") and not o:GetAttribute("Tetap") then
 				if nilaiAsli[o] == nil then
@@ -981,11 +987,11 @@ function Library.new(opsi)
 					adalahKartu[o] = o.BackgroundColor3 == C.kartu
 				end
 				local asli = nilaiAsli[o]
-				if (latarGambar.Visible or latarGradasi.Visible) and adalahKartu[o] then asli = math.max(asli, 0.35) end
+				if (pakaiGambar or latarGradasi.Visible) and adalahKartu[o] then asli = math.max(asli, 0.35) end
 				local k = (o.BackgroundColor3 == C.tepi) and math.min(1, pudar * 3) or pudar
 				o.BackgroundTransparency = asli + (1 - asli) * k
 				if o:IsA("TextLabel") or o:IsA("TextButton") then
-					o.TextStrokeTransparency = (latarGambar.Visible or latarGradasi.Visible or pudar > 0) and 0.45 or 1
+					o.TextStrokeTransparency = (pakaiGambar or pudar > 0.25) and 0.65 or 1
 				end
 			end
 		end
@@ -1049,7 +1055,7 @@ function Library.new(opsi)
 	end
 
 	-- Tab bawaan Pengaturan
-	local setelan, bukaSetelan, _, itemSetelan = buatTab("Pengaturan", 100)
+	local setelan, _, _, itemSetelan = buatTab("Pengaturan", 100)
 
 	tambahSaklar(setelan, "Notifikasi", function(on) notifAktif = on end, true, itemSetelan)
 	tambahSaklar(setelan, "Auto Save", function(on)
@@ -1079,7 +1085,7 @@ function Library.new(opsi)
 	local kotak = buat("TextBox", {
 		Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0),
 		BackgroundTransparency = 1, Text = "", PlaceholderText = "Tempel ID gambar di sini",
-		PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 12,
+		PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 13,
 		Font = FONT_ISI, ClearTextOnFocus = false,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, barisId)
