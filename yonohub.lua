@@ -73,9 +73,10 @@ local function safeCall(fn, ...)
 	end
 end
 
+-- Sudut dibuat persegi panjang (0px radius)
 local function addCorner(inst, radius)
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
+	c.CornerRadius = UDim.new(0, radius or 0)
 	c.Parent = inst
 	return c
 end
@@ -213,7 +214,7 @@ function SimpleAutoGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
-	local footerText = options.FooterText or options.Watermark or "YonoGGamingHub"
+	local footerText = options.FooterText or options.Watermark or "SimpleAutoGui • YonoHub"
 	local showFooter = options.ShowFooter ~= false and tostring(footerText) ~= ""
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
@@ -221,9 +222,9 @@ function SimpleAutoGui.new(options)
 	local saveThemeEnabled = options.SaveTheme ~= false
 	local savePositionEnabled = options.SavePosition ~= false
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
-	local autoFitHeight = options.AutoFitHeight ~= false
 	local sideLightsEnabled = options.SideLights ~= false
 	local antiAfkEnabled = options.AntiAFK == true
+	local antiAfkDescText = options.AntiAFKDescription or "Mencegah idle kick saat ditinggal"
 	local lowGfxEnabled = options.LowGraphics == true
 	local currentFpsCap = tonumber(options.FpsCap) or 0
 
@@ -271,12 +272,14 @@ function SimpleAutoGui.new(options)
 
 	local isDestroyed = false
 	local startClock = os.clock()
-	local minWidth = 240
-	local maxWidth = 560
-	local minExpandedHeight = options.MinHeight or 185
-	local maxExpandedHeight = options.MaxHeight or 660
 
-	local panelWidth = math.clamp(options.Width or 264, minWidth, maxWidth)
+	-- Batas ukuran minimum aman agar panel tidak pernah tertutup total saat di-resize
+	local minWidth = math.max(244, tonumber(options.MinWidth) or 244)
+	local maxWidth = math.max(minWidth, tonumber(options.MaxWidth) or 560)
+	local minExpandedHeight = math.max(240, tonumber(options.MinHeight) or 250)
+	local maxExpandedHeight = math.max(minExpandedHeight, tonumber(options.MaxHeight) or 660)
+
+	local panelWidth = math.clamp(options.Width or 268, minWidth, maxWidth)
 	local headerHeight = 42
 	local tabBarHeight = 28
 	local liveBarHeight = 20
@@ -286,10 +289,10 @@ function SimpleAutoGui.new(options)
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	local mainContentHeight = 46 + 6 + 42
+	-- Tinggi konten Main (AutoPlayRow 46 + gap 6 + AntiAfkRow 48)
+	local mainContentHeight = 46 + 6 + 48
 	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
-	local manualResizeActive = false
 
 	local function getLiveBarSpace()
 		return showLiveStats and (liveBarHeight + 5) or 0
@@ -299,6 +302,7 @@ function SimpleAutoGui.new(options)
 		return showFooter and (footerHeight + 4) or 0
 	end
 
+	-- Tinggi selalu mengikuti konten tab aktif (Main maupun Setting) agar ukuran Setting ikut Main
 	local function computeFittedHeight()
 		local activePageHeight = (activeTabIndex == 2) and settingContentHeight or mainContentHeight
 		local total = headerHeight
@@ -313,9 +317,7 @@ function SimpleAutoGui.new(options)
 		return math.clamp(total, minExpandedHeight, maxExpandedHeight)
 	end
 
-	local currentExpandedHeight = options.Height or computeFittedHeight()
-	currentExpandedHeight = math.clamp(currentExpandedHeight, minExpandedHeight, maxExpandedHeight)
-
+	local currentExpandedHeight = computeFittedHeight()
 	local isMinimized = false
 
 	local defaultPos = options.Position or UDim2.new(0.5, -math.floor(panelWidth / 2), 0.22, 0)
@@ -346,11 +348,12 @@ function SimpleAutoGui.new(options)
 		local cam = workspace.CurrentCamera
 		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
 		local s = uiScale.Scale > 0 and uiScale.Scale or 1
-		local w = root.Size.X.Offset * s
+		local w = math.max(root.Size.X.Offset * s, minWidth * s)
+		local h = math.max(root.Size.Y.Offset * s, (isMinimized and baseMinHeight or minExpandedHeight) * s)
 		local absX = root.Position.X.Scale * vp.X + root.Position.X.Offset
 		local absY = root.Position.Y.Scale * vp.Y + root.Position.Y.Offset
-		local clampedX = math.clamp(absX, -w + 48, math.max(0, vp.X - 48))
-		local clampedY = math.clamp(absY, 0, math.max(0, vp.Y - 40))
+		local clampedX = math.clamp(absX, 8, math.max(8, vp.X - w - 8))
+		local clampedY = math.clamp(absY, 8, math.max(8, vp.Y - h - 8))
 		if math.abs(clampedX - absX) > 0.5 or math.abs(clampedY - absY) > 0.5 then
 			root.Position = UDim2.fromOffset(clampedX, clampedY)
 		end
@@ -382,7 +385,7 @@ function SimpleAutoGui.new(options)
 		sh.BorderSizePixel = 0
 		sh.ZIndex = 0
 		sh.Parent = root
-		addCorner(sh, 12)
+		addCorner(sh, 0)
 		table.insert(shadows, sh)
 	end
 
@@ -395,7 +398,7 @@ function SimpleAutoGui.new(options)
 	frame.ClipsDescendants = true
 	frame.ZIndex = 2
 	frame.Parent = root
-	addCorner(frame, 12)
+	addCorner(frame, 0)
 	local panelStroke = addStroke(frame, DefaultTheme.Stroke, 1.4)
 
 	local borderLightGrad = Instance.new("UIGradient")
@@ -425,7 +428,7 @@ function SimpleAutoGui.new(options)
 	leftSideLight.Visible = sideLightsEnabled
 	leftSideLight.ZIndex = 7
 	leftSideLight.Parent = frame
-	addCorner(leftSideLight, 2)
+	addCorner(leftSideLight, 0)
 
 	local rightSideLight = Instance.new("Frame")
 	rightSideLight.Name = "RightSideLight"
@@ -437,7 +440,7 @@ function SimpleAutoGui.new(options)
 	rightSideLight.Visible = sideLightsEnabled
 	rightSideLight.ZIndex = 7
 	rightSideLight.Parent = frame
-	addCorner(rightSideLight, 2)
+	addCorner(rightSideLight, 0)
 
 	local headerBar = Instance.new("Frame")
 	headerBar.Name = "Header"
@@ -447,7 +450,7 @@ function SimpleAutoGui.new(options)
 	headerBar.Active = true
 	headerBar.ZIndex = 4
 	headerBar.Parent = frame
-	addCorner(headerBar, 12)
+	addCorner(headerBar, 0)
 
 	local headerFix = Instance.new("Frame")
 	headerFix.Size = UDim2.new(1, 0, 0, 12)
@@ -464,7 +467,7 @@ function SimpleAutoGui.new(options)
 	accentBar.BorderSizePixel = 0
 	accentBar.ZIndex = 5
 	accentBar.Parent = headerBar
-	addCorner(accentBar, 2)
+	addCorner(accentBar, 0)
 
 	local titleLabel = Instance.new("TextLabel")
 	titleLabel.Size = UDim2.new(1, -125, 0, 18)
@@ -498,7 +501,7 @@ function SimpleAutoGui.new(options)
 	liveBadge.BorderSizePixel = 0
 	liveBadge.ZIndex = 6
 	liveBadge.Parent = headerBar
-	addCorner(liveBadge, 6)
+	addCorner(liveBadge, 0)
 	local liveBadgeStroke = addStroke(liveBadge, initialState and DefaultTheme.OnStroke or DefaultTheme.Stroke, 1)
 
 	local liveDot = Instance.new("Frame")
@@ -508,7 +511,7 @@ function SimpleAutoGui.new(options)
 	liveDot.BorderSizePixel = 0
 	liveDot.ZIndex = 7
 	liveDot.Parent = liveBadge
-	addCorner(liveDot, 3)
+	addCorner(liveDot, 0)
 
 	local liveBadgeText = Instance.new("TextLabel")
 	liveBadgeText.Size = UDim2.new(1, -15, 1, 0)
@@ -533,7 +536,7 @@ function SimpleAutoGui.new(options)
 	minimizeBtn.AutoButtonColor = true
 	minimizeBtn.ZIndex = 6
 	minimizeBtn.Parent = headerBar
-	addCorner(minimizeBtn, 7)
+	addCorner(minimizeBtn, 0)
 	local minimizeBtnStroke = addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
 
 	minimizeBtn.MouseEnter:Connect(function()
@@ -568,7 +571,7 @@ function SimpleAutoGui.new(options)
 	liveStatsBar.Visible = showLiveStats
 	liveStatsBar.ZIndex = 4
 	liveStatsBar.Parent = content
-	addCorner(liveStatsBar, 6)
+	addCorner(liveStatsBar, 0)
 	addStroke(liveStatsBar, DefaultTheme.Stroke, 1)
 
 	local liveStatsLabel = Instance.new("TextLabel")
@@ -612,7 +615,7 @@ function SimpleAutoGui.new(options)
 		b.AutoButtonColor = false
 		b.ZIndex = 5
 		b.Parent = tabBar
-		addCorner(b, 7)
+		addCorner(b, 0)
 		addStroke(b, DefaultTheme.Stroke, 1)
 		return b
 	end
@@ -655,6 +658,7 @@ function SimpleAutoGui.new(options)
 	settingList.SortOrder = Enum.SortOrder.LayoutOrder
 	settingList.Parent = settingPage
 
+	-- === ISI TAB 1: AUTO PLAY ROW + ANTI-AFK ROW DENGAN KETERANGAN KECIL DI BAWAHNYA ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, 0, 0, 46)
@@ -664,7 +668,7 @@ function SimpleAutoGui.new(options)
 	row.ClipsDescendants = true
 	row.ZIndex = 4
 	row.Parent = mainPage
-	addCorner(row, 9)
+	addCorner(row, 0)
 	local mainRowStroke = addStroke(row, DefaultTheme.Stroke, 1)
 
 	local mainGlowStrip = Instance.new("Frame")
@@ -676,7 +680,7 @@ function SimpleAutoGui.new(options)
 	mainGlowStrip.BorderSizePixel = 0
 	mainGlowStrip.ZIndex = 5
 	mainGlowStrip.Parent = row
-	addCorner(mainGlowStrip, 2)
+	addCorner(mainGlowStrip, 0)
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, -94, 1, 0)
@@ -699,19 +703,19 @@ function SimpleAutoGui.new(options)
 	btn.AutoButtonColor = true
 	btn.ZIndex = 6
 	btn.Parent = row
-	addCorner(btn, 7)
+	addCorner(btn, 0)
 	local btnStroke = addStroke(btn, initialState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
 
 	local antiAfkRow = Instance.new("Frame")
 	antiAfkRow.Name = "AntiAfkRow"
-	antiAfkRow.Size = UDim2.new(1, 0, 0, 42)
+	antiAfkRow.Size = UDim2.new(1, 0, 0, 48)
 	antiAfkRow.Position = UDim2.fromOffset(0, 52)
 	antiAfkRow.BackgroundColor3 = DefaultTheme.RowBg
 	antiAfkRow.BorderSizePixel = 0
 	antiAfkRow.ClipsDescendants = true
 	antiAfkRow.ZIndex = 4
 	antiAfkRow.Parent = mainPage
-	addCorner(antiAfkRow, 9)
+	addCorner(antiAfkRow, 0)
 	local antiAfkRowStroke = addStroke(antiAfkRow, DefaultTheme.Stroke, 1)
 
 	local antiAfkGlow = Instance.new("Frame")
@@ -722,19 +726,33 @@ function SimpleAutoGui.new(options)
 	antiAfkGlow.BorderSizePixel = 0
 	antiAfkGlow.ZIndex = 5
 	antiAfkGlow.Parent = antiAfkRow
-	addCorner(antiAfkGlow, 2)
+	addCorner(antiAfkGlow, 0)
 
 	local antiAfkLabel = Instance.new("TextLabel")
-	antiAfkLabel.Size = UDim2.new(1, -94, 1, 0)
-	antiAfkLabel.Position = UDim2.fromOffset(13, 0)
+	antiAfkLabel.Size = UDim2.new(1, -94, 0, 17)
+	antiAfkLabel.Position = UDim2.fromOffset(13, 8)
 	antiAfkLabel.BackgroundTransparency = 1
-	antiAfkLabel.Text = "Anti-AFK (Keep Alive)"
+	antiAfkLabel.Text = "Anti-AFK"
 	antiAfkLabel.TextColor3 = DefaultTheme.TextMain
 	antiAfkLabel.TextXAlignment = Enum.TextXAlignment.Left
 	antiAfkLabel.Font = Enum.Font.GothamSemibold
 	antiAfkLabel.TextSize = 12
 	antiAfkLabel.ZIndex = 5
 	antiAfkLabel.Parent = antiAfkRow
+
+	local antiAfkDesc = Instance.new("TextLabel")
+	antiAfkDesc.Name = "AntiAfkDescription"
+	antiAfkDesc.Size = UDim2.new(1, -94, 0, 13)
+	antiAfkDesc.Position = UDim2.fromOffset(13, 26)
+	antiAfkDesc.BackgroundTransparency = 1
+	antiAfkDesc.Text = tostring(antiAfkDescText)
+	antiAfkDesc.TextColor3 = DefaultTheme.TextMuted
+	antiAfkDesc.TextXAlignment = Enum.TextXAlignment.Left
+	antiAfkDesc.TextTruncate = Enum.TextTruncate.AtEnd
+	antiAfkDesc.Font = Enum.Font.Gotham
+	antiAfkDesc.TextSize = 9
+	antiAfkDesc.ZIndex = 5
+	antiAfkDesc.Parent = antiAfkRow
 
 	local antiAfkBtn = Instance.new("TextButton")
 	antiAfkBtn.Size = UDim2.fromOffset(64, 26)
@@ -745,9 +763,10 @@ function SimpleAutoGui.new(options)
 	antiAfkBtn.AutoButtonColor = true
 	antiAfkBtn.ZIndex = 6
 	antiAfkBtn.Parent = antiAfkRow
-	addCorner(antiAfkBtn, 7)
+	addCorner(antiAfkBtn, 0)
 	local antiAfkBtnStroke = addStroke(antiAfkBtn, antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
 
+	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
 	themeCard.Name = "ThemeCard"
 	themeCard.LayoutOrder = 1
@@ -756,7 +775,7 @@ function SimpleAutoGui.new(options)
 	themeCard.BorderSizePixel = 0
 	themeCard.ZIndex = 4
 	themeCard.Parent = settingPage
-	addCorner(themeCard, 9)
+	addCorner(themeCard, 0)
 	addStroke(themeCard, DefaultTheme.Stroke, 1)
 
 	local themeTitle = Instance.new("TextLabel")
@@ -796,7 +815,7 @@ function SimpleAutoGui.new(options)
 	nextThemeBtn.AutoButtonColor = true
 	nextThemeBtn.ZIndex = 5
 	nextThemeBtn.Parent = themeCard
-	addCorner(nextThemeBtn, 6)
+	addCorner(nextThemeBtn, 0)
 
 	local themeChips = Instance.new("Frame")
 	themeChips.Name = "ThemeChips"
@@ -827,7 +846,7 @@ function SimpleAutoGui.new(options)
 		cBtn.AutoButtonColor = false
 		cBtn.ZIndex = 6
 		cBtn.Parent = themeChips
-		addCorner(cBtn, 5)
+		addCorner(cBtn, 0)
 		addStroke(cBtn, DefaultTheme.Stroke, 1)
 		chipButtons[tName] = cBtn
 	end
@@ -840,7 +859,7 @@ function SimpleAutoGui.new(options)
 	opacityCard.BorderSizePixel = 0
 	opacityCard.ZIndex = 4
 	opacityCard.Parent = settingPage
-	addCorner(opacityCard, 8)
+	addCorner(opacityCard, 0)
 	addStroke(opacityCard, DefaultTheme.Stroke, 1)
 
 	local opacityLabel = Instance.new("TextLabel")
@@ -862,7 +881,7 @@ function SimpleAutoGui.new(options)
 	opacityTrack.BorderSizePixel = 0
 	opacityTrack.ZIndex = 5
 	opacityTrack.Parent = opacityCard
-	addCorner(opacityTrack, 3)
+	addCorner(opacityTrack, 0)
 
 	local opacityFill = Instance.new("Frame")
 	opacityFill.Size = UDim2.fromScale(0, 1)
@@ -870,7 +889,7 @@ function SimpleAutoGui.new(options)
 	opacityFill.BorderSizePixel = 0
 	opacityFill.ZIndex = 6
 	opacityFill.Parent = opacityTrack
-	addCorner(opacityFill, 3)
+	addCorner(opacityFill, 0)
 
 	local miscCard = Instance.new("Frame")
 	miscCard.Name = "MiscCard"
@@ -880,7 +899,7 @@ function SimpleAutoGui.new(options)
 	miscCard.BorderSizePixel = 0
 	miscCard.ZIndex = 4
 	miscCard.Parent = settingPage
-	addCorner(miscCard, 8)
+	addCorner(miscCard, 0)
 	addStroke(miscCard, DefaultTheme.Stroke, 1)
 
 	local toastToggleBtn = Instance.new("TextButton")
@@ -895,7 +914,7 @@ function SimpleAutoGui.new(options)
 	toastToggleBtn.BorderSizePixel = 0
 	toastToggleBtn.ZIndex = 5
 	toastToggleBtn.Parent = miscCard
-	addCorner(toastToggleBtn, 6)
+	addCorner(toastToggleBtn, 0)
 	addStroke(toastToggleBtn, DefaultTheme.Stroke, 1)
 
 	local floatToggleBtn = Instance.new("TextButton")
@@ -910,7 +929,7 @@ function SimpleAutoGui.new(options)
 	floatToggleBtn.BorderSizePixel = 0
 	floatToggleBtn.ZIndex = 5
 	floatToggleBtn.Parent = miscCard
-	addCorner(floatToggleBtn, 6)
+	addCorner(floatToggleBtn, 0)
 	addStroke(floatToggleBtn, DefaultTheme.Stroke, 1)
 
 	local extraSettingCard = Instance.new("Frame")
@@ -921,7 +940,7 @@ function SimpleAutoGui.new(options)
 	extraSettingCard.BorderSizePixel = 0
 	extraSettingCard.ZIndex = 4
 	extraSettingCard.Parent = settingPage
-	addCorner(extraSettingCard, 8)
+	addCorner(extraSettingCard, 0)
 	addStroke(extraSettingCard, DefaultTheme.Stroke, 1)
 
 	local sideLightToggleBtn = Instance.new("TextButton")
@@ -936,7 +955,7 @@ function SimpleAutoGui.new(options)
 	sideLightToggleBtn.BorderSizePixel = 0
 	sideLightToggleBtn.ZIndex = 5
 	sideLightToggleBtn.Parent = extraSettingCard
-	addCorner(sideLightToggleBtn, 6)
+	addCorner(sideLightToggleBtn, 0)
 	addStroke(sideLightToggleBtn, DefaultTheme.Stroke, 1)
 
 	local resetSizeBtn = Instance.new("TextButton")
@@ -951,7 +970,7 @@ function SimpleAutoGui.new(options)
 	resetSizeBtn.BorderSizePixel = 0
 	resetSizeBtn.ZIndex = 5
 	resetSizeBtn.Parent = extraSettingCard
-	addCorner(resetSizeBtn, 6)
+	addCorner(resetSizeBtn, 0)
 	addStroke(resetSizeBtn, DefaultTheme.Stroke, 1)
 
 	local gfxSettingCard = Instance.new("Frame")
@@ -962,7 +981,7 @@ function SimpleAutoGui.new(options)
 	gfxSettingCard.BorderSizePixel = 0
 	gfxSettingCard.ZIndex = 4
 	gfxSettingCard.Parent = settingPage
-	addCorner(gfxSettingCard, 8)
+	addCorner(gfxSettingCard, 0)
 	addStroke(gfxSettingCard, DefaultTheme.Stroke, 1)
 
 	local fpsCapBtn = Instance.new("TextButton")
@@ -977,7 +996,7 @@ function SimpleAutoGui.new(options)
 	fpsCapBtn.BorderSizePixel = 0
 	fpsCapBtn.ZIndex = 5
 	fpsCapBtn.Parent = gfxSettingCard
-	addCorner(fpsCapBtn, 6)
+	addCorner(fpsCapBtn, 0)
 	addStroke(fpsCapBtn, DefaultTheme.Stroke, 1)
 
 	local lowGfxBtn = Instance.new("TextButton")
@@ -992,7 +1011,7 @@ function SimpleAutoGui.new(options)
 	lowGfxBtn.BorderSizePixel = 0
 	lowGfxBtn.ZIndex = 5
 	lowGfxBtn.Parent = gfxSettingCard
-	addCorner(lowGfxBtn, 6)
+	addCorner(lowGfxBtn, 0)
 	addStroke(lowGfxBtn, DefaultTheme.Stroke, 1)
 
 	local statsSettingCard = Instance.new("Frame")
@@ -1003,7 +1022,7 @@ function SimpleAutoGui.new(options)
 	statsSettingCard.BorderSizePixel = 0
 	statsSettingCard.ZIndex = 4
 	statsSettingCard.Parent = settingPage
-	addCorner(statsSettingCard, 8)
+	addCorner(statsSettingCard, 0)
 	addStroke(statsSettingCard, DefaultTheme.Stroke, 1)
 
 	local liveStatsToggleBtn = Instance.new("TextButton")
@@ -1018,7 +1037,7 @@ function SimpleAutoGui.new(options)
 	liveStatsToggleBtn.BorderSizePixel = 0
 	liveStatsToggleBtn.ZIndex = 5
 	liveStatsToggleBtn.Parent = statsSettingCard
-	addCorner(liveStatsToggleBtn, 6)
+	addCorner(liveStatsToggleBtn, 0)
 	addStroke(liveStatsToggleBtn, DefaultTheme.Stroke, 1)
 
 	local unloadUiBtn = Instance.new("TextButton")
@@ -1033,7 +1052,7 @@ function SimpleAutoGui.new(options)
 	unloadUiBtn.BorderSizePixel = 0
 	unloadUiBtn.ZIndex = 5
 	unloadUiBtn.Parent = statsSettingCard
-	addCorner(unloadUiBtn, 6)
+	addCorner(unloadUiBtn, 0)
 	addStroke(unloadUiBtn, DefaultTheme.OffStroke, 1)
 
 	local profileCard, avatarImg, avatarStroke
@@ -1046,7 +1065,7 @@ function SimpleAutoGui.new(options)
 		profileCard.BorderSizePixel = 0
 		profileCard.ZIndex = 4
 		profileCard.Parent = content
-		addCorner(profileCard, 8)
+		addCorner(profileCard, 0)
 		addStroke(profileCard, DefaultTheme.Stroke, 1)
 
 		avatarImg = Instance.new("ImageLabel")
@@ -1058,7 +1077,7 @@ function SimpleAutoGui.new(options)
 		avatarImg.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(player.UserId)
 		avatarImg.ZIndex = 5
 		avatarImg.Parent = profileCard
-		addCorner(avatarImg, 14)
+		addCorner(avatarImg, 0)
 		avatarStroke = addStroke(avatarImg, DefaultTheme.Accent, 1.2)
 
 		local dispName = Instance.new("TextLabel")
@@ -1168,6 +1187,19 @@ function SimpleAutoGui.new(options)
 		statusLabel.Text = ("%s • %s"):format(baseSub, formatDuration(os.clock() - startClock))
 	end
 
+	local function syncPanelHeight(forceFit)
+		if isMinimized then
+			root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+			frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+			clampRootToViewport()
+			return
+		end
+		currentExpandedHeight = computeFittedHeight()
+		root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
+		frame.Size = UDim2.fromScale(1, 1)
+		clampRootToViewport()
+	end
+
 	local function applyMinimizeState(instant)
 		minimizeToken += 1
 		local myToken = minimizeToken
@@ -1200,9 +1232,7 @@ function SimpleAutoGui.new(options)
 			end
 		else
 			statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
-			if autoFitHeight and not manualResizeActive then
-				currentExpandedHeight = computeFittedHeight()
-			end
+			currentExpandedHeight = computeFittedHeight()
 			frame.Size = UDim2.fromScale(1, 1)
 			if instant then
 				root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
@@ -1236,19 +1266,6 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	local function syncPanelHeight(forceFit)
-		if isMinimized then
-			applyMinimizeState(true)
-			return
-		end
-		if autoFitHeight and (forceFit or not manualResizeActive) then
-			currentExpandedHeight = computeFittedHeight()
-		end
-		root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
-		frame.Size = UDim2.fromScale(1, 1)
-		clampRootToViewport()
-	end
-
 	local function applyLiveStatsVisibility()
 		liveStatsBar.Visible = showLiveStats
 		liveStatsToggleBtn.Text = "Stats: " .. (showLiveStats and "ON" or "OFF")
@@ -1259,7 +1276,7 @@ function SimpleAutoGui.new(options)
 		mainPage.Size = UDim2.new(1, 0, 1, -botOff)
 		settingPage.Position = UDim2.fromOffset(0, topOff)
 		settingPage.Size = UDim2.new(1, 0, 1, -botOff)
-		if not isMinimized and autoFitHeight and not manualResizeActive then
+		if not isMinimized then
 			syncPanelHeight(true)
 		end
 	end
@@ -1315,7 +1332,7 @@ function SimpleAutoGui.new(options)
 		ripple.BorderSizePixel = 0
 		ripple.ZIndex = 3
 		ripple.Parent = targetRow
-		addCorner(ripple, 200)
+		addCorner(ripple, 0)
 
 		local rTween = tween(ripple, {
 			Size = UDim2.fromOffset(320, 320),
@@ -1342,7 +1359,7 @@ function SimpleAutoGui.new(options)
 		toast.BorderSizePixel = 0
 		toast.Parent = gui
 		activeToast = toast
-		addCorner(toast, 8)
+		addCorner(toast, 0)
 		addStroke(toast, accentBar.BackgroundColor3, 1)
 
 		local tLabel = Instance.new("TextLabel")
@@ -1462,7 +1479,7 @@ function SimpleAutoGui.new(options)
 		settingTabBtn.BackgroundColor3 = (not onMain) and accentBar.BackgroundColor3 or frame.BackgroundColor3
 		settingTabBtn.TextColor3 = (not onMain) and DefaultTheme.TextMain or DefaultTheme.TextMuted
 
-		syncPanelHeight(false)
+		syncPanelHeight(true)
 	end
 
 	local function refreshChipVisual()
@@ -1530,6 +1547,8 @@ function SimpleAutoGui.new(options)
 		ProfileCard = profileCard,
 		FooterLabel = footerLabel,
 		Themes = ThemeOrder,
+		MinWidth = minWidth,
+		MinHeight = minExpandedHeight,
 	}
 
 	function controller:SelectTab(index)
@@ -1556,6 +1575,11 @@ function SimpleAutoGui.new(options)
 		if shouldSave ~= false then
 			saveSettingsNow()
 		end
+	end
+
+	function controller:SetAntiAFKDescription(desc)
+		antiAfkDescText = tostring(desc or "")
+		antiAfkDesc.Text = antiAfkDescText
 	end
 
 	function controller:GetAntiAFK()
@@ -1612,20 +1636,18 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	function controller:SetSize(width, height, isManual)
+	function controller:SetSize(width, height)
 		panelWidth = math.clamp(tonumber(width) or panelWidth, minWidth, maxWidth)
 		if height then
 			currentExpandedHeight = math.clamp(tonumber(height) or currentExpandedHeight, minExpandedHeight, maxExpandedHeight)
-			if isManual then
-				manualResizeActive = true
-			end
+		else
+			currentExpandedHeight = computeFittedHeight()
 		end
 		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
 		clampRootToViewport()
 	end
 
 	function controller:FitToContent()
-		manualResizeActive = false
 		syncPanelHeight(true)
 	end
 
@@ -1779,7 +1801,7 @@ function SimpleAutoGui.new(options)
 		tRow.ClipsDescendants = true
 		tRow.ZIndex = 4
 		tRow.Parent = targetParent
-		addCorner(tRow, 9)
+		addCorner(tRow, 0)
 		local tRowStroke = addStroke(tRow, DefaultTheme.Stroke, 1)
 		table.insert(extraToggleRows, tRow)
 
@@ -1791,7 +1813,7 @@ function SimpleAutoGui.new(options)
 		tGlow.BorderSizePixel = 0
 		tGlow.ZIndex = 5
 		tGlow.Parent = tRow
-		addCorner(tGlow, 2)
+		addCorner(tGlow, 0)
 
 		local tLabel = Instance.new("TextLabel")
 		tLabel.Size = UDim2.new(1, -94, 1, 0)
@@ -1814,7 +1836,7 @@ function SimpleAutoGui.new(options)
 		tBtn.AutoButtonColor = true
 		tBtn.ZIndex = 6
 		tBtn.Parent = tRow
-		addCorner(tBtn, 7)
+		addCorner(tBtn, 0)
 		local tStroke = addStroke(tBtn, currentToggleState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
 
 		local function paintToggle()
@@ -1842,7 +1864,6 @@ function SimpleAutoGui.new(options)
 
 		if targetParent == mainPage then
 			mainContentHeight = yPos + rowHeight
-			manualResizeActive = false
 			syncPanelHeight(true)
 		end
 
@@ -1876,7 +1897,7 @@ function SimpleAutoGui.new(options)
 		aRow.ClipsDescendants = true
 		aRow.ZIndex = 4
 		aRow.Parent = targetParent
-		addCorner(aRow, 9)
+		addCorner(aRow, 0)
 		addStroke(aRow, DefaultTheme.Stroke, 1)
 		table.insert(extraActionRows, aRow)
 
@@ -1904,7 +1925,7 @@ function SimpleAutoGui.new(options)
 		aBtn.AutoButtonColor = true
 		aBtn.ZIndex = 6
 		aBtn.Parent = aRow
-		addCorner(aBtn, 6)
+		addCorner(aBtn, 0)
 		table.insert(extraActionButtons, aBtn)
 
 		bindSafeTap(aRow, aBtn, function(xPos)
@@ -1917,7 +1938,6 @@ function SimpleAutoGui.new(options)
 
 		if targetParent == mainPage then
 			mainContentHeight = yPos + rowHeight
-			manualResizeActive = false
 			syncPanelHeight(true)
 		end
 
@@ -1941,7 +1961,7 @@ function SimpleAutoGui.new(options)
 		lRow.BorderSizePixel = 0
 		lRow.ZIndex = 4
 		lRow.Parent = targetParent
-		addCorner(lRow, 8)
+		addCorner(lRow, 0)
 		addStroke(lRow, DefaultTheme.Stroke, 1)
 		table.insert(extraLabels, lRow)
 
@@ -1960,7 +1980,6 @@ function SimpleAutoGui.new(options)
 
 		if targetParent == mainPage then
 			mainContentHeight = yPos + rowHeight
-			manualResizeActive = false
 			syncPanelHeight(true)
 		end
 
@@ -1994,7 +2013,7 @@ function SimpleAutoGui.new(options)
 		sRow.BorderSizePixel = 0
 		sRow.ZIndex = 4
 		sRow.Parent = mainPage
-		addCorner(sRow, 8)
+		addCorner(sRow, 0)
 		addStroke(sRow, DefaultTheme.Stroke, 1)
 		table.insert(sliderRows, sRow)
 
@@ -2017,7 +2036,7 @@ function SimpleAutoGui.new(options)
 		trackBar.BorderSizePixel = 0
 		trackBar.ZIndex = 5
 		trackBar.Parent = sRow
-		addCorner(trackBar, 3)
+		addCorner(trackBar, 0)
 
 		local fillBar = Instance.new("Frame")
 		local ratio = (maxVal > minVal) and ((currentVal - minVal) / (maxVal - minVal)) or 0
@@ -2026,7 +2045,7 @@ function SimpleAutoGui.new(options)
 		fillBar.BorderSizePixel = 0
 		fillBar.ZIndex = 6
 		fillBar.Parent = trackBar
-		addCorner(fillBar, 3)
+		addCorner(fillBar, 0)
 		table.insert(sliderFills, fillBar)
 
 		local draggingSlider = nil
@@ -2062,7 +2081,6 @@ function SimpleAutoGui.new(options)
 		end))
 
 		mainContentHeight = yPos + rowHeight
-		manualResizeActive = false
 		syncPanelHeight(true)
 
 		return id
@@ -2270,7 +2288,6 @@ function SimpleAutoGui.new(options)
 
 	local function beginResize(mode, input)
 		if isMinimized then return end
-		manualResizeActive = true
 		resizeMode = mode
 		resizeInputObj = input
 		resizeStartPos = input.Position
@@ -2347,6 +2364,7 @@ function SimpleAutoGui.new(options)
 				local scaleVal = uiScale.Scale > 0 and uiScale.Scale or 1
 				local delta = (input.Position - resizeStartPos) / scaleVal
 
+				-- Selalu dikunci di minWidth & minExpandedHeight agar tidak pernah ketutup total
 				if resizeMode == "right" then
 					panelWidth = math.clamp(startWidth + delta.X, minWidth, maxWidth)
 					root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
@@ -2463,7 +2481,7 @@ function SimpleAutoGui.new(options)
 	floatBtn.Active = true
 	floatBtn.Visible = showFloatingButton
 	floatBtn.Parent = gui
-	addCorner(floatBtn, 21)
+	addCorner(floatBtn, 0)
 	addStroke(floatBtn, DefaultTheme.Accent, 1.5)
 	floatBtnRef = floatBtn
 
