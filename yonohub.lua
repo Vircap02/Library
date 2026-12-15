@@ -1408,11 +1408,14 @@ function SimpleAutoGui.new(options)
 		statusLabel.Text = ("%s • %s"):format(baseSub, formatDuration(os.clock() - startClock))
 	end
 
-	-- Efek bounce pada jendela utama saat minimize / expand
+	-- Animasi bounce minimize/restore disamakan dengan bounce klik tombol (UIScale 0.85 -> 1, Bounce, 0.35s)
 	local function applyMinimizeState(instant)
 		minimizeToken += 1
 		local myToken = minimizeToken
 		minimizeBtn.Text = isMinimized and "+" or "-"
+
+		local targetScale = initialScale
+		uiScale.Scale = targetScale * 0.85
 
 		if isMinimized then
 			content.Visible = false
@@ -1426,16 +1429,17 @@ function SimpleAutoGui.new(options)
 			applySideLightsVisibility()
 			refreshMinimizedSubtext()
 
+			root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+			frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+			clampRootToViewport()
+
 			if instant then
-				root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
-				frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
-				clampRootToViewport()
+				uiScale.Scale = targetScale
 			else
-				frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
 				local t = TweenService:Create(
-					root,
+					uiScale,
 					TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
-					{ Size = UDim2.fromOffset(panelWidth, baseMinHeight) }
+					{ Scale = targetScale }
 				)
 				t:Play()
 				t.Completed:Connect(function()
@@ -1450,36 +1454,29 @@ function SimpleAutoGui.new(options)
 				currentExpandedHeight = computeFittedHeight()
 			end
 			frame.Size = UDim2.fromScale(1, 1)
+			root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
+			content.Visible = true
+			headerFix.Visible = true
+			rightHandle.Visible = true
+			topHandle.Visible = true
+			bottomHandle.Visible = true
+			for _, sh in ipairs(shadows) do
+				sh.Visible = true
+			end
+			applySideLightsVisibility()
+			clampRootToViewport()
+
 			if instant then
-				root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
-				content.Visible = true
-				headerFix.Visible = true
-				rightHandle.Visible = true
-				topHandle.Visible = true
-				bottomHandle.Visible = true
-				for _, sh in ipairs(shadows) do
-					sh.Visible = true
-				end
-				applySideLightsVisibility()
-				clampRootToViewport()
+				uiScale.Scale = targetScale
 			else
-				content.Visible = true
-				headerFix.Visible = true
 				local t = TweenService:Create(
-					root,
-					TweenInfo.new(0.45, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
-					{ Size = UDim2.fromOffset(panelWidth, currentExpandedHeight) }
+					uiScale,
+					TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
+					{ Scale = targetScale }
 				)
 				t:Play()
 				t.Completed:Connect(function()
 					if minimizeToken == myToken and not isMinimized then
-						rightHandle.Visible = true
-						topHandle.Visible = true
-						bottomHandle.Visible = true
-						for _, sh in ipairs(shadows) do
-							sh.Visible = true
-						end
-						applySideLightsVisibility()
 						clampRootToViewport()
 					end
 				end)
