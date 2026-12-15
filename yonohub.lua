@@ -14,11 +14,11 @@ local DefaultTheme = {
 	HeaderBg = Color3.fromRGB(25, 28, 36),
 	RowBg = Color3.fromRGB(27, 31, 40),
 	Shadow = Color3.fromRGB(12, 13, 17),
-	Stroke = Color3.fromRGB(52, 59, 76),
+	Stroke = Color3.fromRGB(64, 74, 96),
 	TextMain = Color3.fromRGB(240, 244, 250),
 	TextMuted = Color3.fromRGB(150, 160, 178),
 	OffBg = Color3.fromRGB(36, 40, 52),
-	OffStroke = Color3.fromRGB(68, 76, 96),
+	OffStroke = Color3.fromRGB(88, 98, 122),
 	Accent = Color3.fromRGB(88, 138, 255),
 }
 
@@ -28,35 +28,35 @@ local ColorThemes = {
 		PanelBg = Color3.fromRGB(18, 20, 26),
 		HeaderBg = Color3.fromRGB(25, 28, 36),
 		RowBg = Color3.fromRGB(27, 31, 40),
-		Stroke = Color3.fromRGB(52, 59, 76),
+		Stroke = Color3.fromRGB(64, 74, 96),
 	},
 	Aurora = {
 		Accent = Color3.fromRGB(16, 185, 129),
 		PanelBg = Color3.fromRGB(16, 24, 28),
 		HeaderBg = Color3.fromRGB(21, 32, 37),
 		RowBg = Color3.fromRGB(24, 37, 43),
-		Stroke = Color3.fromRGB(45, 72, 82),
+		Stroke = Color3.fromRGB(58, 92, 105),
 	},
 	Senja = {
 		Accent = Color3.fromRGB(249, 115, 22),
 		PanelBg = Color3.fromRGB(28, 19, 24),
 		HeaderBg = Color3.fromRGB(36, 24, 30),
 		RowBg = Color3.fromRGB(42, 28, 35),
-		Stroke = Color3.fromRGB(84, 52, 64),
+		Stroke = Color3.fromRGB(106, 66, 82),
 	},
 	Lautan = {
 		Accent = Color3.fromRGB(34, 211, 238),
 		PanelBg = Color3.fromRGB(15, 23, 36),
 		HeaderBg = Color3.fromRGB(20, 31, 48),
 		RowBg = Color3.fromRGB(24, 37, 56),
-		Stroke = Color3.fromRGB(46, 68, 98),
+		Stroke = Color3.fromRGB(60, 88, 126),
 	},
 	Neon = {
 		Accent = Color3.fromRGB(170, 100, 255),
 		PanelBg = Color3.fromRGB(22, 18, 32),
 		HeaderBg = Color3.fromRGB(29, 24, 42),
 		RowBg = Color3.fromRGB(34, 28, 49),
-		Stroke = Color3.fromRGB(68, 56, 96),
+		Stroke = Color3.fromRGB(88, 72, 124),
 	},
 }
 
@@ -239,7 +239,7 @@ local function computeDevicePanelSize(vp, scaleVal, minW, maxW, minH, maxH)
 	return finalW, finalH
 end
 
--- Pembuat tombol toggle dengan efek 3D tipis di bagian bawah
+-- Pembuat tombol toggle dengan efek 3D tipis di bagian bawah dan garis tepi jelas
 local function createSlim3DToggleButton(parent, width, height, pos)
 	local lip = Instance.new("Frame")
 	lip.Name = "Button3DLip"
@@ -263,7 +263,7 @@ local function createSlim3DToggleButton(parent, width, height, pos)
 	btn.ZIndex = 6
 	btn.Parent = parent
 	addCorner(btn, 7)
-	local stroke = addStroke(btn, DefaultTheme.OffStroke, 1)
+	local stroke = addStroke(btn, lightenColor(DefaultTheme.OffStroke, 0.25), 1.4)
 
 	local topHighlight = Instance.new("Frame")
 	topHighlight.Name = "TopBevel"
@@ -293,7 +293,7 @@ function SimpleAutoGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
-	local footerText = options.FooterText or options.Watermark or "SimpleAutoGui • YonoHub"
+	local footerText = options.FooterText or options.Watermark or "Yonohub"
 	local showFooter = options.ShowFooter ~= false and tostring(footerText) ~= ""
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
@@ -603,7 +603,7 @@ function SimpleAutoGui.new(options)
 	liveBadge.ZIndex = 6
 	liveBadge.Parent = headerBar
 	addCorner(liveBadge, 6)
-	local liveBadgeStroke = addStroke(liveBadge, initialState and lightenColor(DefaultTheme.Accent, 0.35) or DefaultTheme.Stroke, 1)
+	local liveBadgeStroke = addStroke(liveBadge, initialState and lightenColor(DefaultTheme.Accent, 0.35) or DefaultTheme.Stroke, 1.2)
 
 	local liveDot = Instance.new("Frame")
 	liveDot.Size = UDim2.fromOffset(6, 6)
@@ -638,13 +638,13 @@ function SimpleAutoGui.new(options)
 	minimizeBtn.ZIndex = 6
 	minimizeBtn.Parent = headerBar
 	addCorner(minimizeBtn, 7)
-	local minimizeBtnStroke = addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
+	local minimizeBtnStroke = addStroke(minimizeBtn, lightenColor(DefaultTheme.Stroke, 0.2), 1.3)
 
 	minimizeBtn.MouseEnter:Connect(function()
 		tween(minimizeBtnStroke, { Color = accentBar.BackgroundColor3 }, 0.14)
 	end)
 	minimizeBtn.MouseLeave:Connect(function()
-		tween(minimizeBtnStroke, { Color = DefaultTheme.Stroke }, 0.14)
+		tween(minimizeBtnStroke, { Color = lightenColor(DefaultTheme.Stroke, 0.2) }, 0.14)
 	end)
 
 	local content = Instance.new("Frame")
@@ -673,7 +673,7 @@ function SimpleAutoGui.new(options)
 	liveStatsBar.ZIndex = 4
 	liveStatsBar.Parent = content
 	addCorner(liveStatsBar, 6)
-	addStroke(liveStatsBar, DefaultTheme.Stroke, 1)
+	addStroke(liveStatsBar, DefaultTheme.Stroke, 1.1)
 
 	local liveStatsLabel = Instance.new("TextLabel")
 	liveStatsLabel.Size = UDim2.new(1, -14, 1, 0)
@@ -717,7 +717,7 @@ function SimpleAutoGui.new(options)
 		b.ZIndex = 5
 		b.Parent = tabBar
 		addCorner(b, 7)
-		addStroke(b, DefaultTheme.Stroke, 1)
+		addStroke(b, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 		return b
 	end
 
@@ -769,9 +769,9 @@ function SimpleAutoGui.new(options)
 
 	local function styleToggleState(entry, isOn)
 		local offBg = currentHeaderBgColor or DefaultTheme.OffBg
-		local offStroke = currentStrokeColor or DefaultTheme.OffStroke
+		local offStroke = lightenColor(currentStrokeColor or DefaultTheme.OffStroke, 0.25)
 		local onBg = currentAccentColor
-		local onStroke = lightenColor(currentAccentColor, 0.32)
+		local onStroke = lightenColor(currentAccentColor, 0.36)
 		local onLip = scaleColor(currentAccentColor, 0.45)
 		local offLip = scaleColor(offBg, 0.5)
 
@@ -807,7 +807,7 @@ function SimpleAutoGui.new(options)
 	row.ZIndex = 4
 	row.Parent = mainPage
 	addCorner(row, 9)
-	local mainRowStroke = addStroke(row, DefaultTheme.Stroke, 1)
+	local mainRowStroke = addStroke(row, DefaultTheme.Stroke, 1.1)
 
 	local mainGlowStrip = Instance.new("Frame")
 	mainGlowStrip.Name = "MainGlowStrip"
@@ -844,7 +844,7 @@ function SimpleAutoGui.new(options)
 	antiAfkRow.ZIndex = 4
 	antiAfkRow.Parent = mainPage
 	addCorner(antiAfkRow, 9)
-	local antiAfkRowStroke = addStroke(antiAfkRow, DefaultTheme.Stroke, 1)
+	local antiAfkRowStroke = addStroke(antiAfkRow, DefaultTheme.Stroke, 1.1)
 
 	local antiAfkGlow = Instance.new("Frame")
 	antiAfkGlow.Size = UDim2.new(0, 3, 1, -10)
@@ -880,7 +880,7 @@ function SimpleAutoGui.new(options)
 	themeCard.ZIndex = 4
 	themeCard.Parent = settingPage
 	addCorner(themeCard, 9)
-	addStroke(themeCard, DefaultTheme.Stroke, 1)
+	addStroke(themeCard, DefaultTheme.Stroke, 1.1)
 
 	local themeTitle = Instance.new("TextLabel")
 	themeTitle.Size = UDim2.new(1, -110, 0, 16)
@@ -898,7 +898,7 @@ function SimpleAutoGui.new(options)
 	activeThemeBadge.Size = UDim2.new(1, -110, 0, 14)
 	activeThemeBadge.Position = UDim2.fromOffset(10, 21)
 	activeThemeBadge.BackgroundTransparency = 1
-	activeThemeBadge.Text = "Active: Default (Saved)"
+	activeThemeBadge.Text = "Active: Default"
 	activeThemeBadge.TextColor3 = DefaultTheme.TextMuted
 	activeThemeBadge.TextXAlignment = Enum.TextXAlignment.Left
 	activeThemeBadge.Font = Enum.Font.Gotham
@@ -920,6 +920,7 @@ function SimpleAutoGui.new(options)
 	nextThemeBtn.ZIndex = 5
 	nextThemeBtn.Parent = themeCard
 	addCorner(nextThemeBtn, 6)
+	local nextThemeBtnStroke = addStroke(nextThemeBtn, lightenColor(DefaultTheme.Accent, 0.35), 1.3)
 
 	local themeChips = Instance.new("Frame")
 	themeChips.Name = "ThemeChips"
@@ -937,6 +938,7 @@ function SimpleAutoGui.new(options)
 	chipGrid.Parent = themeChips
 
 	local chipButtons = {}
+	local chipStrokes = {}
 	for idx, tName in ipairs(ThemeOrder) do
 		local cBtn = Instance.new("TextButton")
 		cBtn.Name = "Chip_" .. tName
@@ -951,7 +953,7 @@ function SimpleAutoGui.new(options)
 		cBtn.ZIndex = 6
 		cBtn.Parent = themeChips
 		addCorner(cBtn, 5)
-		addStroke(cBtn, DefaultTheme.Stroke, 1)
+		chipStrokes[tName] = addStroke(cBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 		chipButtons[tName] = cBtn
 	end
 
@@ -964,7 +966,7 @@ function SimpleAutoGui.new(options)
 	opacityCard.ZIndex = 4
 	opacityCard.Parent = settingPage
 	addCorner(opacityCard, 8)
-	addStroke(opacityCard, DefaultTheme.Stroke, 1)
+	addStroke(opacityCard, DefaultTheme.Stroke, 1.1)
 
 	local opacityLabel = Instance.new("TextLabel")
 	opacityLabel.Size = UDim2.new(1, -16, 0, 15)
@@ -1004,7 +1006,7 @@ function SimpleAutoGui.new(options)
 	miscCard.ZIndex = 4
 	miscCard.Parent = settingPage
 	addCorner(miscCard, 8)
-	addStroke(miscCard, DefaultTheme.Stroke, 1)
+	addStroke(miscCard, DefaultTheme.Stroke, 1.1)
 
 	local toastToggleBtn = Instance.new("TextButton")
 	toastToggleBtn.Name = "ToastToggleBtn"
@@ -1019,7 +1021,7 @@ function SimpleAutoGui.new(options)
 	toastToggleBtn.ZIndex = 5
 	toastToggleBtn.Parent = miscCard
 	addCorner(toastToggleBtn, 6)
-	addStroke(toastToggleBtn, DefaultTheme.Stroke, 1)
+	local toastToggleStroke = addStroke(toastToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 
 	local floatToggleBtn = Instance.new("TextButton")
 	floatToggleBtn.Name = "FloatToggleBtn"
@@ -1034,7 +1036,7 @@ function SimpleAutoGui.new(options)
 	floatToggleBtn.ZIndex = 5
 	floatToggleBtn.Parent = miscCard
 	addCorner(floatToggleBtn, 6)
-	addStroke(floatToggleBtn, DefaultTheme.Stroke, 1)
+	local floatToggleStroke = addStroke(floatToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 
 	local extraSettingCard = Instance.new("Frame")
 	extraSettingCard.Name = "ExtraSettingCard"
@@ -1045,7 +1047,7 @@ function SimpleAutoGui.new(options)
 	extraSettingCard.ZIndex = 4
 	extraSettingCard.Parent = settingPage
 	addCorner(extraSettingCard, 8)
-	addStroke(extraSettingCard, DefaultTheme.Stroke, 1)
+	addStroke(extraSettingCard, DefaultTheme.Stroke, 1.1)
 
 	local sideLightToggleBtn = Instance.new("TextButton")
 	sideLightToggleBtn.Name = "SideLightToggleBtn"
@@ -1060,7 +1062,7 @@ function SimpleAutoGui.new(options)
 	sideLightToggleBtn.ZIndex = 5
 	sideLightToggleBtn.Parent = extraSettingCard
 	addCorner(sideLightToggleBtn, 6)
-	addStroke(sideLightToggleBtn, DefaultTheme.Stroke, 1)
+	local sideLightToggleStroke = addStroke(sideLightToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 
 	local resetSizeBtn = Instance.new("TextButton")
 	resetSizeBtn.Name = "ResetSizeBtn"
@@ -1075,7 +1077,7 @@ function SimpleAutoGui.new(options)
 	resetSizeBtn.ZIndex = 5
 	resetSizeBtn.Parent = extraSettingCard
 	addCorner(resetSizeBtn, 6)
-	addStroke(resetSizeBtn, DefaultTheme.Stroke, 1)
+	local resetSizeStroke = addStroke(resetSizeBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 
 	local gfxSettingCard = Instance.new("Frame")
 	gfxSettingCard.Name = "GfxSettingCard"
@@ -1086,7 +1088,7 @@ function SimpleAutoGui.new(options)
 	gfxSettingCard.ZIndex = 4
 	gfxSettingCard.Parent = settingPage
 	addCorner(gfxSettingCard, 8)
-	addStroke(gfxSettingCard, DefaultTheme.Stroke, 1)
+	addStroke(gfxSettingCard, DefaultTheme.Stroke, 1.1)
 
 	local fpsCapBtn = Instance.new("TextButton")
 	fpsCapBtn.Name = "FpsCapBtn"
@@ -1101,7 +1103,7 @@ function SimpleAutoGui.new(options)
 	fpsCapBtn.ZIndex = 5
 	fpsCapBtn.Parent = gfxSettingCard
 	addCorner(fpsCapBtn, 6)
-	addStroke(fpsCapBtn, DefaultTheme.Stroke, 1)
+	local fpsCapStroke = addStroke(fpsCapBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 
 	local lowGfxBtn = Instance.new("TextButton")
 	lowGfxBtn.Name = "LowGfxBtn"
@@ -1116,7 +1118,7 @@ function SimpleAutoGui.new(options)
 	lowGfxBtn.ZIndex = 5
 	lowGfxBtn.Parent = gfxSettingCard
 	addCorner(lowGfxBtn, 6)
-	addStroke(lowGfxBtn, DefaultTheme.Stroke, 1)
+	local lowGfxStroke = addStroke(lowGfxBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 
 	local statsSettingCard = Instance.new("Frame")
 	statsSettingCard.Name = "StatsSettingCard"
@@ -1127,7 +1129,7 @@ function SimpleAutoGui.new(options)
 	statsSettingCard.ZIndex = 4
 	statsSettingCard.Parent = settingPage
 	addCorner(statsSettingCard, 8)
-	addStroke(statsSettingCard, DefaultTheme.Stroke, 1)
+	addStroke(statsSettingCard, DefaultTheme.Stroke, 1.1)
 
 	local liveStatsToggleBtn = Instance.new("TextButton")
 	liveStatsToggleBtn.Name = "LiveStatsToggleBtn"
@@ -1142,7 +1144,7 @@ function SimpleAutoGui.new(options)
 	liveStatsToggleBtn.ZIndex = 5
 	liveStatsToggleBtn.Parent = statsSettingCard
 	addCorner(liveStatsToggleBtn, 6)
-	addStroke(liveStatsToggleBtn, DefaultTheme.Stroke, 1)
+	local liveStatsToggleStroke = addStroke(liveStatsToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 
 	local unloadUiBtn = Instance.new("TextButton")
 	unloadUiBtn.Name = "UnloadUiBtn"
@@ -1157,7 +1159,26 @@ function SimpleAutoGui.new(options)
 	unloadUiBtn.ZIndex = 5
 	unloadUiBtn.Parent = statsSettingCard
 	addCorner(unloadUiBtn, 6)
-	addStroke(unloadUiBtn, DefaultTheme.OffStroke, 1)
+	local unloadUiStroke = addStroke(unloadUiBtn, lightenColor(DefaultTheme.OffStroke, 0.25), 1.3)
+
+	local settingUtilityButtons = {
+		toastToggleBtn,
+		floatToggleBtn,
+		sideLightToggleBtn,
+		resetSizeBtn,
+		fpsCapBtn,
+		lowGfxBtn,
+		liveStatsToggleBtn,
+	}
+	local settingUtilityStrokes = {
+		toastToggleStroke,
+		floatToggleStroke,
+		sideLightToggleStroke,
+		resetSizeStroke,
+		fpsCapStroke,
+		lowGfxStroke,
+		liveStatsToggleStroke,
+	}
 
 	local profileCard, avatarImg, avatarStroke
 	if showProfile then
@@ -1170,7 +1191,7 @@ function SimpleAutoGui.new(options)
 		profileCard.ZIndex = 4
 		profileCard.Parent = content
 		addCorner(profileCard, 8)
-		addStroke(profileCard, DefaultTheme.Stroke, 1)
+		addStroke(profileCard, DefaultTheme.Stroke, 1.1)
 
 		avatarImg = Instance.new("ImageLabel")
 		avatarImg.Name = "AvatarImage"
@@ -1182,7 +1203,7 @@ function SimpleAutoGui.new(options)
 		avatarImg.ZIndex = 5
 		avatarImg.Parent = profileCard
 		addCorner(avatarImg, 14)
-		avatarStroke = addStroke(avatarImg, DefaultTheme.Accent, 1.2)
+		avatarStroke = addStroke(avatarImg, DefaultTheme.Accent, 1.4)
 
 		local dispName = Instance.new("TextLabel")
 		dispName.Name = "DisplayNameLabel"
@@ -1462,7 +1483,7 @@ function SimpleAutoGui.new(options)
 		toast.Parent = gui
 		activeToast = toast
 		addCorner(toast, 8)
-		addStroke(toast, accentBar.BackgroundColor3, 1)
+		addStroke(toast, accentBar.BackgroundColor3, 1.3)
 
 		local tLabel = Instance.new("TextLabel")
 		tLabel.Size = UDim2.new(1, -18, 1, 0)
@@ -1495,6 +1516,7 @@ function SimpleAutoGui.new(options)
 	local activeGlowStrips = {}
 	local extraActionRows = {}
 	local extraActionButtons = {}
+	local extraActionStrokes = {}
 	local extraLabels = {}
 	local TAP_SLOP = 8
 
@@ -1585,12 +1607,17 @@ function SimpleAutoGui.new(options)
 	end
 
 	local function refreshChipVisual()
+		local activeStroke = lightenColor(currentAccentColor, 0.36)
+		local idleStroke = lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.25)
 		for tName, cBtn in pairs(chipButtons) do
 			local selected = (tName == currentThemeName)
 			cBtn.BackgroundColor3 = selected and accentBar.BackgroundColor3 or (ColorThemes[currentThemeName] and ColorThemes[currentThemeName].RowBg or DefaultTheme.RowBg)
 			cBtn.TextColor3 = selected and DefaultTheme.TextMain or DefaultTheme.TextMuted
+			if chipStrokes[tName] then
+				chipStrokes[tName].Color = selected and activeStroke or idleStroke
+			end
 		end
-		activeThemeBadge.Text = "Active: " .. currentThemeName .. (saveThemeEnabled and " (Saved)" or "")
+		activeThemeBadge.Text = "Active: " .. currentThemeName
 	end
 
 	table.insert(toggleStyleEntries, {
@@ -1784,6 +1811,7 @@ function SimpleAutoGui.new(options)
 			currentAccentColor = themeData.Accent
 			accentBar.BackgroundColor3 = themeData.Accent
 			nextThemeBtn.BackgroundColor3 = themeData.Accent
+			nextThemeBtnStroke.Color = lightenColor(themeData.Accent, 0.35)
 			opacityFill.BackgroundColor3 = themeData.Accent
 			rightHandle.BackgroundColor3 = themeData.Accent
 			topHandle.BackgroundColor3 = themeData.Accent
@@ -1796,8 +1824,11 @@ function SimpleAutoGui.new(options)
 			for _, fill in ipairs(sliderFills) do
 				fill.BackgroundColor3 = themeData.Accent
 			end
-			for _, aBtn in ipairs(extraActionButtons) do
+			for idx, aBtn in ipairs(extraActionButtons) do
 				aBtn.BackgroundColor3 = themeData.Accent
+				if extraActionStrokes[idx] then
+					extraActionStrokes[idx].Color = lightenColor(themeData.Accent, 0.35)
+				end
 			end
 		end
 		if themeData.PanelBg then
@@ -1808,6 +1839,9 @@ function SimpleAutoGui.new(options)
 			currentHeaderBgColor = themeData.HeaderBg
 			headerBar.BackgroundColor3 = themeData.HeaderBg
 			headerFix.BackgroundColor3 = themeData.HeaderBg
+			for _, uBtn in ipairs(settingUtilityButtons) do
+				uBtn.BackgroundColor3 = themeData.HeaderBg
+			end
 		end
 		if themeData.RowBg then
 			currentRowBgColor = themeData.RowBg
@@ -1838,6 +1872,10 @@ function SimpleAutoGui.new(options)
 		if themeData.Stroke then
 			currentStrokeColor = themeData.Stroke
 			panelStroke.Color = themeData.Stroke
+			minimizeBtnStroke.Color = lightenColor(themeData.Stroke, 0.25)
+			for _, uStroke in ipairs(settingUtilityStrokes) do
+				uStroke.Color = lightenColor(themeData.Stroke, 0.25)
+			end
 			if profileCard then
 				local pStroke = profileCard:FindFirstChildOfClass("UIStroke")
 				if pStroke then pStroke.Color = themeData.Stroke end
@@ -1928,7 +1966,7 @@ function SimpleAutoGui.new(options)
 		tRow.ZIndex = 4
 		tRow.Parent = targetParent
 		addCorner(tRow, 9)
-		local tRowStroke = addStroke(tRow, DefaultTheme.Stroke, 1)
+		local tRowStroke = addStroke(tRow, DefaultTheme.Stroke, 1.1)
 		table.insert(extraToggleRows, tRow)
 
 		local tGlow = Instance.new("Frame")
@@ -2024,7 +2062,7 @@ function SimpleAutoGui.new(options)
 		aRow.ZIndex = 4
 		aRow.Parent = targetParent
 		addCorner(aRow, 9)
-		addStroke(aRow, DefaultTheme.Stroke, 1)
+		addStroke(aRow, DefaultTheme.Stroke, 1.1)
 		table.insert(extraActionRows, aRow)
 
 		local aLabel = Instance.new("TextLabel")
@@ -2052,7 +2090,9 @@ function SimpleAutoGui.new(options)
 		aBtn.ZIndex = 6
 		aBtn.Parent = aRow
 		addCorner(aBtn, 6)
+		local aStroke = addStroke(aBtn, lightenColor(currentAccentColor, 0.35), 1.3)
 		table.insert(extraActionButtons, aBtn)
+		table.insert(extraActionStrokes, aStroke)
 
 		bindSafeTap(aRow, aBtn, function(xPos)
 			bounceButton(aBtn, 0.85)
@@ -2090,7 +2130,7 @@ function SimpleAutoGui.new(options)
 		lRow.ZIndex = 4
 		lRow.Parent = targetParent
 		addCorner(lRow, 8)
-		addStroke(lRow, DefaultTheme.Stroke, 1)
+		addStroke(lRow, DefaultTheme.Stroke, 1.1)
 		table.insert(extraLabels, lRow)
 
 		local lText = Instance.new("TextLabel")
@@ -2144,7 +2184,7 @@ function SimpleAutoGui.new(options)
 		sRow.ZIndex = 4
 		sRow.Parent = mainPage
 		addCorner(sRow, 8)
-		addStroke(sRow, DefaultTheme.Stroke, 1)
+		addStroke(sRow, DefaultTheme.Stroke, 1.1)
 		table.insert(sliderRows, sRow)
 
 		local sLabel = Instance.new("TextLabel")
