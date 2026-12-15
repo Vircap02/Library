@@ -117,6 +117,73 @@ local function lightenColor(color, amount)
 	)
 end
 
+-- Efek bounce tekan & lepas pada tombol (0.85x saat down, pantulan Bounce saat up)
+local function attachButtonBounce(btn, opts)
+	if not btn or not btn:IsA("GuiButton") then return end
+	opts = opts or {}
+	local mult = opts.ScaleMultiplier or 0.85
+	local downColor = opts.DownColor or Color3.fromRGB(42, 46, 62)
+	local getReleaseColor = opts.GetReleaseColor or function() return btn.BackgroundColor3 end
+	local lipInst = opts.Lip
+
+	local origSize = btn.Size
+	local pressedSize = UDim2.new(
+		origSize.X.Scale * mult,
+		origSize.X.Offset * mult,
+		origSize.Y.Scale * mult,
+		origSize.Y.Offset * mult
+	)
+
+	local isPressed = false
+
+	btn.MouseButton1Down:Connect(function()
+		if not btn.Parent then return end
+		isPressed = true
+		TweenService:Create(
+			btn,
+			TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{
+				Size = pressedSize,
+				BackgroundColor3 = downColor,
+			}
+		):Play()
+
+		if lipInst and lipInst.Parent then
+			TweenService:Create(
+				lipInst,
+				TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ BackgroundTransparency = 0.7 }
+			):Play()
+		end
+	end)
+
+	local function releaseBounce()
+		if not isPressed then return end
+		isPressed = false
+		if not btn.Parent then return end
+		local targetColor = getReleaseColor() or Color3.fromRGB(28, 30, 40)
+		TweenService:Create(
+			btn,
+			TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
+			{
+				Size = origSize,
+				BackgroundColor3 = targetColor,
+			}
+		):Play()
+
+		if lipInst and lipInst.Parent then
+			TweenService:Create(
+				lipInst,
+				TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ BackgroundTransparency = 0.15 }
+			):Play()
+		end
+	end
+
+	btn.MouseButton1Up:Connect(releaseBounce)
+	btn.MouseLeave:Connect(releaseBounce)
+end
+
 local function bounceButton(btn, downScale, lipInst)
 	if not btn or not btn.Parent then return end
 	local scaleInst = btn:FindFirstChildOfClass("UIScale")
@@ -125,14 +192,14 @@ local function bounceButton(btn, downScale, lipInst)
 		scaleInst.Scale = 1
 		scaleInst.Parent = btn
 	end
-	scaleInst.Scale = downScale or 0.88
-	tween(scaleInst, { Scale = 1 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	scaleInst.Scale = downScale or 0.85
+	tween(scaleInst, { Scale = 1 }, 0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
 
 	if lipInst and lipInst.Parent then
 		tween(lipInst, { BackgroundTransparency = 0.7 }, 0.08)
 		task.delay(0.1, function()
 			if lipInst and lipInst.Parent then
-				tween(lipInst, { BackgroundTransparency = 0.15 }, 0.16)
+				tween(lipInst, { BackgroundTransparency = 0.15 }, 0.2)
 			end
 		end)
 	end
@@ -382,7 +449,6 @@ function SimpleAutoGui.new(options)
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	-- Tinggi konten awal Main hanya untuk Auto Play row (46px)
 	local mainContentHeight = 46
 	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
@@ -647,11 +713,19 @@ function SimpleAutoGui.new(options)
 	minimizeBtn.TextColor3 = DefaultTheme.TextMain
 	minimizeBtn.Font = Enum.Font.GothamBold
 	minimizeBtn.TextSize = 16
-	minimizeBtn.AutoButtonColor = true
+	minimizeBtn.AutoButtonColor = false
 	minimizeBtn.ZIndex = 6
 	minimizeBtn.Parent = headerBar
 	addCorner(minimizeBtn, 7)
 	local minimizeBtnStroke = addStroke(minimizeBtn, lightenColor(DefaultTheme.Stroke, 0.2), 1.3)
+
+	attachButtonBounce(minimizeBtn, {
+		ScaleMultiplier = 0.85,
+		DownColor = Color3.fromRGB(42, 46, 62),
+		GetReleaseColor = function()
+			return minimizeBtn.BackgroundColor3
+		end,
+	})
 
 	minimizeBtn.MouseEnter:Connect(function()
 		tween(minimizeBtnStroke, { Color = accentBar.BackgroundColor3 }, 0.14)
@@ -731,6 +805,13 @@ function SimpleAutoGui.new(options)
 		b.Parent = tabBar
 		addCorner(b, 7)
 		addStroke(b, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+		attachButtonBounce(b, {
+			ScaleMultiplier = 0.85,
+			DownColor = Color3.fromRGB(42, 46, 62),
+			GetReleaseColor = function()
+				return b.BackgroundColor3
+			end,
+		})
 		return b
 	end
 
@@ -908,11 +989,18 @@ function SimpleAutoGui.new(options)
 	nextThemeBtn.Font = Enum.Font.GothamBold
 	nextThemeBtn.TextSize = 10
 	nextThemeBtn.BorderSizePixel = 0
-	nextThemeBtn.AutoButtonColor = true
+	nextThemeBtn.AutoButtonColor = false
 	nextThemeBtn.ZIndex = 5
 	nextThemeBtn.Parent = themeCard
 	addCorner(nextThemeBtn, 6)
 	local nextThemeBtnStroke = addStroke(nextThemeBtn, lightenColor(DefaultTheme.Accent, 0.35), 1.3)
+	attachButtonBounce(nextThemeBtn, {
+		ScaleMultiplier = 0.85,
+		DownColor = Color3.fromRGB(42, 46, 62),
+		GetReleaseColor = function()
+			return currentAccentColor
+		end,
+	})
 
 	local themeChips = Instance.new("Frame")
 	themeChips.Name = "ThemeChips"
@@ -947,6 +1035,13 @@ function SimpleAutoGui.new(options)
 		addCorner(cBtn, 5)
 		chipStrokes[tName] = addStroke(cBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
 		chipButtons[tName] = cBtn
+		attachButtonBounce(cBtn, {
+			ScaleMultiplier = 0.85,
+			DownColor = Color3.fromRGB(42, 46, 62),
+			GetReleaseColor = function()
+				return cBtn.BackgroundColor3
+			end,
+		})
 	end
 
 	local opacityCard = Instance.new("Frame")
@@ -1000,35 +1095,51 @@ function SimpleAutoGui.new(options)
 	addCorner(miscCard, 8)
 	table.insert(rowStrokesList, addStroke(miscCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
-	local toastToggleBtn = Instance.new("TextButton")
-	toastToggleBtn.Name = "ToastToggleBtn"
-	toastToggleBtn.Size = UDim2.new(0.5, -11, 0, 24)
-	toastToggleBtn.Position = UDim2.fromOffset(8, 7)
-	toastToggleBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	toastToggleBtn.Text = "Toast: " .. (showToast and "ON" or "OFF")
-	toastToggleBtn.TextColor3 = DefaultTheme.TextMain
-	toastToggleBtn.Font = Enum.Font.GothamBold
-	toastToggleBtn.TextSize = 10
-	toastToggleBtn.BorderSizePixel = 0
-	toastToggleBtn.ZIndex = 5
-	toastToggleBtn.Parent = miscCard
-	addCorner(toastToggleBtn, 6)
-	local toastToggleStroke = addStroke(toastToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+	local function makeSettingActionBtn(parent, name, size, pos, text, bgColor, strokeColor)
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.Size = size
+		b.Position = pos
+		b.BackgroundColor3 = bgColor
+		b.Text = text
+		b.TextColor3 = DefaultTheme.TextMain
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 10
+		b.BorderSizePixel = 0
+		b.AutoButtonColor = false
+		b.ZIndex = 5
+		b.Parent = parent
+		addCorner(b, 6)
+		local s = addStroke(b, strokeColor, 1.3)
+		attachButtonBounce(b, {
+			ScaleMultiplier = 0.85,
+			DownColor = Color3.fromRGB(42, 46, 62),
+			GetReleaseColor = function()
+				return b.BackgroundColor3
+			end,
+		})
+		return b, s
+	end
 
-	local floatToggleBtn = Instance.new("TextButton")
-	floatToggleBtn.Name = "FloatToggleBtn"
-	floatToggleBtn.Size = UDim2.new(0.5, -11, 0, 24)
-	floatToggleBtn.Position = UDim2.new(0.5, 3, 0, 7)
-	floatToggleBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	floatToggleBtn.Text = "Float Btn: " .. (showFloatingButton and "ON" or "OFF")
-	floatToggleBtn.TextColor3 = DefaultTheme.TextMain
-	floatToggleBtn.Font = Enum.Font.GothamBold
-	floatToggleBtn.TextSize = 10
-	floatToggleBtn.BorderSizePixel = 0
-	floatToggleBtn.ZIndex = 5
-	floatToggleBtn.Parent = miscCard
-	addCorner(floatToggleBtn, 6)
-	local floatToggleStroke = addStroke(floatToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+	local toastToggleBtn, toastToggleStroke = makeSettingActionBtn(
+		miscCard,
+		"ToastToggleBtn",
+		UDim2.new(0.5, -11, 0, 24),
+		UDim2.fromOffset(8, 7),
+		"Toast: " .. (showToast and "ON" or "OFF"),
+		DefaultTheme.HeaderBg,
+		lightenColor(DefaultTheme.Stroke, 0.25)
+	)
+
+	local floatToggleBtn, floatToggleStroke = makeSettingActionBtn(
+		miscCard,
+		"FloatToggleBtn",
+		UDim2.new(0.5, -11, 0, 24),
+		UDim2.new(0.5, 3, 0, 7),
+		"Float Btn: " .. (showFloatingButton and "ON" or "OFF"),
+		DefaultTheme.HeaderBg,
+		lightenColor(DefaultTheme.Stroke, 0.25)
+	)
 
 	local extraSettingCard = Instance.new("Frame")
 	extraSettingCard.Name = "ExtraSettingCard"
@@ -1041,35 +1152,25 @@ function SimpleAutoGui.new(options)
 	addCorner(extraSettingCard, 8)
 	table.insert(rowStrokesList, addStroke(extraSettingCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
-	local sideLightToggleBtn = Instance.new("TextButton")
-	sideLightToggleBtn.Name = "SideLightToggleBtn"
-	sideLightToggleBtn.Size = UDim2.new(0.5, -11, 0, 22)
-	sideLightToggleBtn.Position = UDim2.fromOffset(8, 5)
-	sideLightToggleBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	sideLightToggleBtn.Text = "Side Light: " .. (sideLightsEnabled and "ON" or "OFF")
-	sideLightToggleBtn.TextColor3 = DefaultTheme.TextMain
-	sideLightToggleBtn.Font = Enum.Font.GothamBold
-	sideLightToggleBtn.TextSize = 10
-	sideLightToggleBtn.BorderSizePixel = 0
-	sideLightToggleBtn.ZIndex = 5
-	sideLightToggleBtn.Parent = extraSettingCard
-	addCorner(sideLightToggleBtn, 6)
-	local sideLightToggleStroke = addStroke(sideLightToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+	local sideLightToggleBtn, sideLightToggleStroke = makeSettingActionBtn(
+		extraSettingCard,
+		"SideLightToggleBtn",
+		UDim2.new(0.5, -11, 0, 22),
+		UDim2.fromOffset(8, 5),
+		"Side Light: " .. (sideLightsEnabled and "ON" or "OFF"),
+		DefaultTheme.HeaderBg,
+		lightenColor(DefaultTheme.Stroke, 0.25)
+	)
 
-	local resetSizeBtn = Instance.new("TextButton")
-	resetSizeBtn.Name = "ResetSizeBtn"
-	resetSizeBtn.Size = UDim2.new(0.5, -11, 0, 22)
-	resetSizeBtn.Position = UDim2.new(0.5, 3, 0, 5)
-	resetSizeBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	resetSizeBtn.Text = "Reset Size"
-	resetSizeBtn.TextColor3 = DefaultTheme.TextMain
-	resetSizeBtn.Font = Enum.Font.GothamBold
-	resetSizeBtn.TextSize = 10
-	resetSizeBtn.BorderSizePixel = 0
-	resetSizeBtn.ZIndex = 5
-	resetSizeBtn.Parent = extraSettingCard
-	addCorner(resetSizeBtn, 6)
-	local resetSizeStroke = addStroke(resetSizeBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+	local resetSizeBtn, resetSizeStroke = makeSettingActionBtn(
+		extraSettingCard,
+		"ResetSizeBtn",
+		UDim2.new(0.5, -11, 0, 22),
+		UDim2.new(0.5, 3, 0, 5),
+		"Reset Size",
+		DefaultTheme.HeaderBg,
+		lightenColor(DefaultTheme.Stroke, 0.25)
+	)
 
 	local gfxSettingCard = Instance.new("Frame")
 	gfxSettingCard.Name = "GfxSettingCard"
@@ -1082,35 +1183,25 @@ function SimpleAutoGui.new(options)
 	addCorner(gfxSettingCard, 8)
 	table.insert(rowStrokesList, addStroke(gfxSettingCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
-	local fpsCapBtn = Instance.new("TextButton")
-	fpsCapBtn.Name = "FpsCapBtn"
-	fpsCapBtn.Size = UDim2.new(0.5, -11, 0, 22)
-	fpsCapBtn.Position = UDim2.fromOffset(8, 5)
-	fpsCapBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	fpsCapBtn.Text = "FPS: " .. (currentFpsCap > 0 and tostring(currentFpsCap) or "Uncap")
-	fpsCapBtn.TextColor3 = DefaultTheme.TextMain
-	fpsCapBtn.Font = Enum.Font.GothamBold
-	fpsCapBtn.TextSize = 10
-	fpsCapBtn.BorderSizePixel = 0
-	fpsCapBtn.ZIndex = 5
-	fpsCapBtn.Parent = gfxSettingCard
-	addCorner(fpsCapBtn, 6)
-	local fpsCapStroke = addStroke(fpsCapBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+	local fpsCapBtn, fpsCapStroke = makeSettingActionBtn(
+		gfxSettingCard,
+		"FpsCapBtn",
+		UDim2.new(0.5, -11, 0, 22),
+		UDim2.fromOffset(8, 5),
+		"FPS: " .. (currentFpsCap > 0 and tostring(currentFpsCap) or "Uncap"),
+		DefaultTheme.HeaderBg,
+		lightenColor(DefaultTheme.Stroke, 0.25)
+	)
 
-	local lowGfxBtn = Instance.new("TextButton")
-	lowGfxBtn.Name = "LowGfxBtn"
-	lowGfxBtn.Size = UDim2.new(0.5, -11, 0, 22)
-	lowGfxBtn.Position = UDim2.new(0.5, 3, 0, 5)
-	lowGfxBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	lowGfxBtn.Text = "Low GFX: " .. (lowGfxEnabled and "ON" or "OFF")
-	lowGfxBtn.TextColor3 = DefaultTheme.TextMain
-	lowGfxBtn.Font = Enum.Font.GothamBold
-	lowGfxBtn.TextSize = 10
-	lowGfxBtn.BorderSizePixel = 0
-	lowGfxBtn.ZIndex = 5
-	lowGfxBtn.Parent = gfxSettingCard
-	addCorner(lowGfxBtn, 6)
-	local lowGfxStroke = addStroke(lowGfxBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+	local lowGfxBtn, lowGfxStroke = makeSettingActionBtn(
+		gfxSettingCard,
+		"LowGfxBtn",
+		UDim2.new(0.5, -11, 0, 22),
+		UDim2.new(0.5, 3, 0, 5),
+		"Low GFX: " .. (lowGfxEnabled and "ON" or "OFF"),
+		DefaultTheme.HeaderBg,
+		lightenColor(DefaultTheme.Stroke, 0.25)
+	)
 
 	local statsSettingCard = Instance.new("Frame")
 	statsSettingCard.Name = "StatsSettingCard"
@@ -1123,35 +1214,25 @@ function SimpleAutoGui.new(options)
 	addCorner(statsSettingCard, 8)
 	table.insert(rowStrokesList, addStroke(statsSettingCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
 
-	local liveStatsToggleBtn = Instance.new("TextButton")
-	liveStatsToggleBtn.Name = "LiveStatsToggleBtn"
-	liveStatsToggleBtn.Size = UDim2.new(0.5, -11, 0, 22)
-	liveStatsToggleBtn.Position = UDim2.fromOffset(8, 5)
-	liveStatsToggleBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	liveStatsToggleBtn.Text = "Stats: " .. (showLiveStats and "ON" or "OFF")
-	liveStatsToggleBtn.TextColor3 = DefaultTheme.TextMain
-	liveStatsToggleBtn.Font = Enum.Font.GothamBold
-	liveStatsToggleBtn.TextSize = 10
-	liveStatsToggleBtn.BorderSizePixel = 0
-	liveStatsToggleBtn.ZIndex = 5
-	liveStatsToggleBtn.Parent = statsSettingCard
-	addCorner(liveStatsToggleBtn, 6)
-	local liveStatsToggleStroke = addStroke(liveStatsToggleBtn, lightenColor(DefaultTheme.Stroke, 0.25), 1.3)
+	local liveStatsToggleBtn, liveStatsToggleStroke = makeSettingActionBtn(
+		statsSettingCard,
+		"LiveStatsToggleBtn",
+		UDim2.new(0.5, -11, 0, 22),
+		UDim2.fromOffset(8, 5),
+		"Stats: " .. (showLiveStats and "ON" or "OFF"),
+		DefaultTheme.HeaderBg,
+		lightenColor(DefaultTheme.Stroke, 0.25)
+	)
 
-	local unloadUiBtn = Instance.new("TextButton")
-	unloadUiBtn.Name = "UnloadUiBtn"
-	unloadUiBtn.Size = UDim2.new(0.5, -11, 0, 22)
-	unloadUiBtn.Position = UDim2.new(0.5, 3, 0, 5)
-	unloadUiBtn.BackgroundColor3 = DefaultTheme.OffBg
-	unloadUiBtn.Text = "Unload UI"
-	unloadUiBtn.TextColor3 = DefaultTheme.TextMain
-	unloadUiBtn.Font = Enum.Font.GothamBold
-	unloadUiBtn.TextSize = 10
-	unloadUiBtn.BorderSizePixel = 0
-	unloadUiBtn.ZIndex = 5
-	unloadUiBtn.Parent = statsSettingCard
-	addCorner(unloadUiBtn, 6)
-	local unloadUiStroke = addStroke(unloadUiBtn, lightenColor(DefaultTheme.OffStroke, 0.25), 1.3)
+	local unloadUiBtn, unloadUiStroke = makeSettingActionBtn(
+		statsSettingCard,
+		"UnloadUiBtn",
+		UDim2.new(0.5, -11, 0, 22),
+		UDim2.new(0.5, 3, 0, 5),
+		"Unload UI",
+		DefaultTheme.OffBg,
+		lightenColor(DefaultTheme.OffStroke, 0.25)
+	)
 
 	local settingUtilityButtons = {
 		toastToggleBtn,
@@ -1327,6 +1408,7 @@ function SimpleAutoGui.new(options)
 		statusLabel.Text = ("%s • %s"):format(baseSub, formatDuration(os.clock() - startClock))
 	end
 
+	-- Efek bounce pada jendela utama saat minimize / expand
 	local function applyMinimizeState(instant)
 		minimizeToken += 1
 		local myToken = minimizeToken
@@ -1350,7 +1432,12 @@ function SimpleAutoGui.new(options)
 				clampRootToViewport()
 			else
 				frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
-				local t = tween(root, { Size = UDim2.fromOffset(panelWidth, baseMinHeight) }, 0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				local t = TweenService:Create(
+					root,
+					TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
+					{ Size = UDim2.fromOffset(panelWidth, baseMinHeight) }
+				)
+				t:Play()
 				t.Completed:Connect(function()
 					if minimizeToken == myToken and isMinimized then
 						clampRootToViewport()
@@ -1376,11 +1463,16 @@ function SimpleAutoGui.new(options)
 				applySideLightsVisibility()
 				clampRootToViewport()
 			else
-				local t = tween(root, { Size = UDim2.fromOffset(panelWidth, currentExpandedHeight) }, 0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				content.Visible = true
+				headerFix.Visible = true
+				local t = TweenService:Create(
+					root,
+					TweenInfo.new(0.45, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out),
+					{ Size = UDim2.fromOffset(panelWidth, currentExpandedHeight) }
+				)
+				t:Play()
 				t.Completed:Connect(function()
 					if minimizeToken == myToken and not isMinimized then
-						content.Visible = true
-						headerFix.Visible = true
 						rightHandle.Visible = true
 						topHandle.Visible = true
 						bottomHandle.Visible = true
@@ -1456,7 +1548,6 @@ function SimpleAutoGui.new(options)
 	end
 
 	minimizeBtn.MouseButton1Click:Connect(function()
-		bounceButton(minimizeBtn, 0.86)
 		isMinimized = not isMinimized
 		applyMinimizeState(false)
 	end)
@@ -1650,6 +1741,15 @@ function SimpleAutoGui.new(options)
 		getActive = function() return state end,
 	})
 
+	attachButtonBounce(btn, {
+		ScaleMultiplier = 0.85,
+		DownColor = Color3.fromRGB(42, 46, 62),
+		Lip = btnLip,
+		GetReleaseColor = function()
+			return state and currentAccentColor or (currentHeaderBgColor or DefaultTheme.OffBg)
+		end,
+	})
+
 	local function refreshVisual()
 		for _, entry in ipairs(toggleStyleEntries) do
 			if entry.btn == btn then
@@ -1682,7 +1782,7 @@ function SimpleAutoGui.new(options)
 
 	local targetScale = uiScale.Scale
 	uiScale.Scale = targetScale * 0.85
-	tween(uiScale, { Scale = targetScale }, 0.24, Enum.EasingStyle.Back)
+	tween(uiScale, { Scale = targetScale }, 0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
 
 	local sliderValues = {}
 
@@ -2000,6 +2100,15 @@ function SimpleAutoGui.new(options)
 		}
 		table.insert(toggleStyleEntries, entry)
 
+		attachButtonBounce(tBtn, {
+			ScaleMultiplier = 0.85,
+			DownColor = Color3.fromRGB(42, 46, 62),
+			Lip = tLip,
+			GetReleaseColor = function()
+				return currentToggleState and currentAccentColor or (currentHeaderBgColor or DefaultTheme.OffBg)
+			end,
+		})
+
 		local function paintToggle()
 			styleToggleState(entry, currentToggleState)
 			extraToggleStates[id] = currentToggleState
@@ -2011,7 +2120,6 @@ function SimpleAutoGui.new(options)
 		bindSafeTap(tRow, tBtn, function(xPos)
 			currentToggleState = not currentToggleState
 			paintToggle()
-			bounceButton(tBtn, 0.84, tLip)
 			spawnRipple(tRippleClip, xPos)
 			notify(text .. (currentToggleState and (" " .. onText) or (" " .. offText)))
 			if type(onChanged) == "function" then
@@ -2081,7 +2189,7 @@ function SimpleAutoGui.new(options)
 		aBtn.Font = Enum.Font.GothamBold
 		aBtn.TextSize = 10
 		aBtn.BorderSizePixel = 0
-		aBtn.AutoButtonColor = true
+		aBtn.AutoButtonColor = false
 		aBtn.ZIndex = 6
 		aBtn.Parent = aRow
 		addCorner(aBtn, 6)
@@ -2089,8 +2197,15 @@ function SimpleAutoGui.new(options)
 		table.insert(extraActionButtons, aBtn)
 		table.insert(extraActionStrokes, aStroke)
 
+		attachButtonBounce(aBtn, {
+			ScaleMultiplier = 0.85,
+			DownColor = Color3.fromRGB(42, 46, 62),
+			GetReleaseColor = function()
+				return currentAccentColor
+			end,
+		})
+
 		bindSafeTap(aRow, aBtn, function(xPos)
-			bounceButton(aBtn, 0.85)
 			spawnRipple(aRippleClip, xPos)
 			if type(onClick) == "function" then
 				task.spawn(safeCall, onClick)
@@ -2264,7 +2379,7 @@ function SimpleAutoGui.new(options)
 			clampRootToViewport()
 			root.Visible = true
 			uiScale.Scale = targetScale * 0.85
-			tween(uiScale, { Scale = targetScale }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			tween(uiScale, { Scale = targetScale }, 0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
 		else
 			local t = tween(uiScale, { Scale = targetScale * 0.85 }, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			t.Completed:Connect(function()
@@ -2335,7 +2450,6 @@ function SimpleAutoGui.new(options)
 	end))
 
 	toastToggleBtn.MouseButton1Click:Connect(function()
-		bounceButton(toastToggleBtn, 0.88)
 		showToast = not showToast
 		toastToggleBtn.Text = "Toast: " .. (showToast and "ON" or "OFF")
 		saveSettingsNow()
@@ -2345,7 +2459,6 @@ function SimpleAutoGui.new(options)
 	end)
 
 	floatToggleBtn.MouseButton1Click:Connect(function()
-		bounceButton(floatToggleBtn, 0.88)
 		showFloatingButton = not showFloatingButton
 		floatToggleBtn.Text = "Float Btn: " .. (showFloatingButton and "ON" or "OFF")
 		if floatBtnRef then
@@ -2355,13 +2468,11 @@ function SimpleAutoGui.new(options)
 	end)
 
 	sideLightToggleBtn.MouseButton1Click:Connect(function()
-		bounceButton(sideLightToggleBtn, 0.88)
 		controller:SetSideLights(not sideLightsEnabled, true)
 		notify("Side Light: " .. (sideLightsEnabled and "ON" or "OFF"))
 	end)
 
 	fpsCapBtn.MouseButton1Click:Connect(function()
-		bounceButton(fpsCapBtn, 0.88)
 		local curIdx = table.find(FpsPresets, currentFpsCap) or 4
 		local nextCap = FpsPresets[(curIdx % #FpsPresets) + 1]
 		local okCap, appliedCap = controller:SetFpsCap(nextCap, true)
@@ -2373,13 +2484,11 @@ function SimpleAutoGui.new(options)
 	end)
 
 	lowGfxBtn.MouseButton1Click:Connect(function()
-		bounceButton(lowGfxBtn, 0.88)
 		controller:SetLowGraphics(not lowGfxEnabled, true)
 		notify("Low GFX: " .. (lowGfxEnabled and "ON" or "OFF"))
 	end)
 
 	liveStatsToggleBtn.MouseButton1Click:Connect(function()
-		bounceButton(liveStatsToggleBtn, 0.88)
 		controller:SetLiveStats(not showLiveStats, true)
 		notify("Stats: " .. (showLiveStats and "ON" or "OFF"))
 	end)
@@ -2390,28 +2499,23 @@ function SimpleAutoGui.new(options)
 	end)
 
 	resetSizeBtn.MouseButton1Click:Connect(function()
-		bounceButton(resetSizeBtn, 0.88)
 		controller:FitToContent()
 		notify("Ukuran disesuaikan dengan layar")
 	end)
 
 	mainTabBtn.MouseButton1Click:Connect(function()
-		bounceButton(mainTabBtn, 0.9)
 		controller:SelectTab(1)
 	end)
 	settingTabBtn.MouseButton1Click:Connect(function()
-		bounceButton(settingTabBtn, 0.9)
 		controller:SelectTab(2)
 	end)
 
 	nextThemeBtn.MouseButton1Click:Connect(function()
-		bounceButton(nextThemeBtn, 0.88)
 		local picked = controller:NextTheme()
 		notify("Theme: " .. picked)
 	end)
 	for tName, cBtn in pairs(chipButtons) do
 		cBtn.MouseButton1Click:Connect(function()
-			bounceButton(cBtn, 0.88)
 			if controller:SetTheme(tName, true) then
 				notify("Theme: " .. tName)
 			end
@@ -2419,7 +2523,6 @@ function SimpleAutoGui.new(options)
 	end
 
 	bindSafeTap(row, btn, function(xPos)
-		bounceButton(btn, 0.84, btnLip)
 		spawnRipple(mainRippleClip, xPos)
 		controller:SetState(not state, true)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
@@ -2645,6 +2748,14 @@ function SimpleAutoGui.new(options)
 	addCorner(floatBtn, 21)
 	addStroke(floatBtn, DefaultTheme.Accent, 1.5)
 	floatBtnRef = floatBtn
+
+	attachButtonBounce(floatBtn, {
+		ScaleMultiplier = 0.85,
+		DownColor = Color3.fromRGB(42, 46, 62),
+		GetReleaseColor = function()
+			return frame.BackgroundColor3
+		end,
+	})
 
 	enforceDeviceBounds()
 	clampFloatToViewport()
