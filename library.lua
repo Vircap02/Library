@@ -9,10 +9,10 @@ local Library = {}
 
 function Library.new(opsi)
 	opsi = opsi or {}
-	local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.2"
+	local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.3"
 	local NAMA = "Panel3D"
-	local FONT_JUDUL = Enum.Font.ArimoBold
-	local FONT_ISI = Enum.Font.Arimo
+	local FONT_JUDUL = Enum.Font.GothamBold
+	local FONT_ISI = Enum.Font.GothamMedium
 	local resetSkala
 	local L, T, TH = 260, 476, 52
 	local lebar, tinggi = L, T
@@ -115,13 +115,13 @@ function Library.new(opsi)
 		Size = UDim2.fromOffset(4, 26), Position = UDim2.fromOffset(12, 13),
 		BackgroundColor3 = C.aksen,
 	}, header), 2)
-	label(header, JUDUL, UDim2.new(1, -110, 0, 18), UDim2.fromOffset(24, 9), C.teks, 17, FONT_JUDUL)
+	label(header, JUDUL, UDim2.new(1, -110, 0, 18), UDim2.fromOffset(24, 9), C.teks, 16, FONT_JUDUL)
 	label(header, SUBJUDUL, UDim2.new(1, -110, 0, 14), UDim2.fromOffset(24, 29), C.redup, 11)
 
 	local function tombolHeader(teks, x, warnaHover)
 		local b = buat("TextButton", {
 			Text = teks, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, x, 0, 12),
-			BackgroundColor3 = C.kartu, TextColor3 = C.teks, TextSize = 16,
+			BackgroundColor3 = C.kartu, TextColor3 = C.teks, TextSize = 15,
 			Font = FONT_JUDUL, AutoButtonColor = false,
 		}, header)
 		sudut(b, 7)
@@ -153,7 +153,7 @@ function Library.new(opsi)
 		toastAktif = t
 		sudut(t, 8)
 		buat("UIStroke", {Color = C.aksen}, t)
-		local lbl = label(t, teks, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
+		local lbl = label(t, teks, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(12, 0), C.teks, 12)
 		lbl.TextTruncate = Enum.TextTruncate.AtEnd
 		tween(t, {Position = UDim2.new(1, -238, 1, -60)})
 		task.delay(1.8, function()
@@ -278,6 +278,7 @@ function Library.new(opsi)
 
 	-- Tab & Search
 	local halaman = {}
+	local adaTabUser = false
 	local barTab = buat("Frame", {
 		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 10),
 		BackgroundTransparency = 1,
@@ -290,13 +291,12 @@ function Library.new(opsi)
 	local function buatTab(nama, urut)
 		local tab = buat("TextButton", {
 			Text = nama, LayoutOrder = urut,
-			BackgroundColor3 = C.kartu, TextColor3 = C.redup, TextSize = 13,
+			BackgroundColor3 = C.kartu, TextColor3 = C.redup, TextSize = 12,
 			Font = FONT_JUDUL, AutoButtonColor = false,
 		}, barTab)
 		sudut(tab, 7)
-		tab.TextScaled, tab.TextTruncate = true, Enum.TextTruncate.AtEnd
-		buat("UITextSizeConstraint", {MaxTextSize = 13, MinTextSize = 8}, tab)
-		buat("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, tab)
+		tab.TextTruncate = Enum.TextTruncate.AtEnd
+		buat("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, tab)
 
 		local wadahHal = buat("Frame", {
 			Size = UDim2.new(1, -24, 1, -138), Position = UDim2.fromOffset(12, 48),
@@ -424,13 +424,16 @@ function Library.new(opsi)
 
 	local function baris(hal, teks, daftarItem)
 		local _, b = buatWadah(hal, 40, teks, daftarItem)
-		label(b, teks, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
+		if teks and teks ~= "" then
+			local lbl = label(b, teks, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(12, 0), C.teks, 12)
+			lbl.TextTruncate = Enum.TextTruncate.AtEnd
+		end
 		return b
 	end
 
 	local function tambahTombol(hal, teks, aksi, daftarItem)
 		local b = baris(hal, teks, daftarItem)
-		label(b, "›", UDim2.fromOffset(14, 38), UDim2.new(1, -24, 0, 0), C.redup, 22)
+		label(b, "›", UDim2.fromOffset(14, 38), UDim2.new(1, -24, 0, 0), C.redup, 20)
 		b.Activated:Connect(function()
 			if sudahBersih then return end
 			b.Position = UDim2.new()
@@ -496,10 +499,12 @@ function Library.new(opsi)
 	local function tambahSlider(hal, teks, min, maks, awal, aksi, satuan, daftarItem, idConfig)
 		satuan = satuan or ""
 		local rentang = math.max(maks - min, 1)
-		local b = baris(hal, teks, daftarItem)
-		b.Parent.Size = UDim2.new(1, -8, 0, 43)
-		local judul = label(b, teks .. ": " .. awal .. satuan, UDim2.new(1, -24, 0, 22),
-			UDim2.fromOffset(12, 2), C.teks, 13)
+		local b = baris(hal, "", daftarItem)
+		b.Parent.Size = UDim2.new(1, -8, 0, 45)
+		local judul = label(b, teks .. ": " .. awal .. satuan, UDim2.new(1, -24, 0, 18),
+			UDim2.fromOffset(12, 5), C.teks, 12)
+		judul.TextTruncate = Enum.TextTruncate.AtEnd
+
 		local jalur = buat("Frame", {
 			Size = UDim2.new(1, -24, 0, 6), Position = UDim2.fromOffset(12, 28),
 			BackgroundColor3 = C.garis,
@@ -864,7 +869,7 @@ function Library.new(opsi)
 	}, profil)
 	sudut(titik, 5)
 	local nama = label(profil, pemain.DisplayName, UDim2.new(1, -60, 0, 18),
-		UDim2.fromOffset(52, 7), C.teks, 13, FONT_JUDUL)
+		UDim2.fromOffset(52, 7), C.teks, 12, FONT_JUDUL)
 	local akun = label(profil, "@" .. pemain.Name, UDim2.new(1, -60, 0, 14),
 		UDim2.fromOffset(52, 26), C.redup, 11)
 	nama.TextTruncate = Enum.TextTruncate.AtEnd
@@ -1045,7 +1050,6 @@ function Library.new(opsi)
 
 	-- Tab bawaan Pengaturan
 	local setelan, bukaSetelan, _, itemSetelan = buatTab("Pengaturan", 100)
-	bukaSetelan()
 
 	tambahSaklar(setelan, "Notifikasi", function(on) notifAktif = on end, true, itemSetelan)
 	tambahSaklar(setelan, "Auto Save", function(on)
@@ -1071,11 +1075,11 @@ function Library.new(opsi)
 		end,
 	}
 
-	local barisId = baris(setelan, "ID gambar", itemSetelan)
+	local barisId = baris(setelan, "", itemSetelan)
 	local kotak = buat("TextBox", {
 		Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0),
 		BackgroundTransparency = 1, Text = "", PlaceholderText = "Tempel ID gambar di sini",
-		PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 13,
+		PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 12,
 		Font = FONT_ISI, ClearTextOnFocus = false,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, barisId)
@@ -1164,7 +1168,7 @@ function Library.new(opsi)
 	-- ===== TOMBOL MELAYANG (bisa di-drag & di-clamp) =====
 	local bulat = buat("TextButton", {
 		Text = "≡", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -58, 0.4, 0),
-		BackgroundColor3 = C.latar, TextColor3 = C.teks, TextSize = 24,
+		BackgroundColor3 = C.latar, TextColor3 = C.teks, TextSize = 22,
 		Font = FONT_JUDUL, AutoButtonColor = false,
 	}, gui)
 	sudut(bulat, 22)
@@ -1268,32 +1272,34 @@ function Library.new(opsi)
 
 	pasangGradasi()
 
-	-- ===== FONT TAHOMA =====
-	local ambilAset = getcustomasset or getsynasset
-	local ok, keluarga = pcall(function()
-		assert(ambilAset and isfile and writefile and isfile("tahoma.ttf"))
-		local biasa = ambilAset("tahoma.ttf")
-		local tebal = isfile("tahomabd.ttf") and ambilAset("tahomabd.ttf") or biasa
-		writefile("tahoma_font.json", HttpService:JSONEncode({
-			name = "Tahoma",
-			faces = {
-				{name = "Regular", weight = 400, style = "normal", assetId = biasa},
-				{name = "Bold", weight = 700, style = "normal", assetId = tebal},
-			},
-		}))
-		return ambilAset("tahoma_font.json")
-	end)
+	-- ===== FONT TAHOMA OPSIONAL =====
+	if opsi.fontTahoma then
+		local ambilAset = getcustomasset or getsynasset
+		local ok, keluarga = pcall(function()
+			assert(ambilAset and isfile and writefile and isfile("tahoma.ttf"))
+			local biasa = ambilAset("tahoma.ttf")
+			local tebal = isfile("tahomabd.ttf") and ambilAset("tahomabd.ttf") or biasa
+			writefile("tahoma_font.json", HttpService:JSONEncode({
+				name = "Tahoma",
+				faces = {
+					{name = "Regular", weight = 400, style = "normal", assetId = biasa},
+					{name = "Bold", weight = 700, style = "normal", assetId = tebal},
+				},
+			}))
+			return ambilAset("tahoma_font.json")
+		end)
 
-	if ok then
-		local function pakaiTahoma(o)
-			if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-				pcall(function()
-					o.FontFace = Font.new(keluarga, o.FontFace.Weight)
-				end)
+		if ok then
+			local function pakaiTahoma(o)
+				if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+					pcall(function()
+						o.FontFace = Font.new(keluarga, o.FontFace.Weight)
+					end)
+				end
 			end
+			for _, o in ipairs(gui:GetDescendants()) do pakaiTahoma(o) end
+			gui.DescendantAdded:Connect(pakaiTahoma)
 		end
-		for _, o in ipairs(gui:GetDescendants()) do pakaiTahoma(o) end
-		gui.DescendantAdded:Connect(pakaiTahoma)
 	end
 
 	-- ===== API LIBRARY =====
@@ -1303,7 +1309,10 @@ function Library.new(opsi)
 		opsiTab = opsiTab or {}
 		jumlahTab += 1
 		local hal, pilih, aturModeCari, daftarItem = buatTab(nama, jumlahTab)
-		if jumlahTab == 1 then pilih() end
+		if not adaTabUser then
+			adaTabUser = true
+			pilih()
+		end
 		if opsiTab.cari then
 			aturModeCari(true)
 		end
