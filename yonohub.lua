@@ -103,7 +103,6 @@ local function bounceButton(btn, downScale)
 	tween(scaleInst, { Scale = 1 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 end
 
--- === SAVE / LOAD SETTINGS (FILE EXECUTOR + FALLBACK MEMORY) ===
 local function getEnvTable()
 	if type(getgenv) == "function" then
 		local ok, env = pcall(getgenv)
@@ -260,15 +259,15 @@ function SimpleAutoGui.new(options)
 	local panelStroke = addStroke(frame, DefaultTheme.Stroke, 1.2)
 
 	-- Header Bar (42px)
-	local header = Instance.new("Frame")
-	header.Name = "Header"
-	header.Size = UDim2.new(1, 0, 0, 42)
-	header.BackgroundColor3 = DefaultTheme.HeaderBg
-	header.BorderSizePixel = 0
-	header.Active = true
-	header.ZIndex = 3
-	header.Parent = frame
-	addCorner(header, 12)
+	local headerBar = Instance.new("Frame")
+	headerBar.Name = "Header"
+	headerBar.Size = UDim2.new(1, 0, 0, 42)
+	headerBar.BackgroundColor3 = DefaultTheme.HeaderBg
+	headerBar.BorderSizePixel = 0
+	headerBar.Active = true
+	headerBar.ZIndex = 3
+	headerBar.Parent = frame
+	addCorner(headerBar, 12)
 
 	local headerFix = Instance.new("Frame")
 	headerFix.Size = UDim2.new(1, 0, 0, 12)
@@ -276,7 +275,7 @@ function SimpleAutoGui.new(options)
 	headerFix.BackgroundColor3 = DefaultTheme.HeaderBg
 	headerFix.BorderSizePixel = 0
 	headerFix.ZIndex = 3
-	header.Parent = header
+	headerFix.Parent = headerBar
 
 	local accentBar = Instance.new("Frame")
 	accentBar.Size = UDim2.fromOffset(4, 18)
@@ -284,7 +283,7 @@ function SimpleAutoGui.new(options)
 	accentBar.BackgroundColor3 = DefaultTheme.Accent
 	accentBar.BorderSizePixel = 0
 	accentBar.ZIndex = 4
-	accentBar.Parent = header
+	accentBar.Parent = headerBar
 	addCorner(accentBar, 2)
 
 	local titleLabel = Instance.new("TextLabel")
@@ -297,7 +296,7 @@ function SimpleAutoGui.new(options)
 	titleLabel.Font = Enum.Font.GothamBold
 	titleLabel.TextSize = 13
 	titleLabel.ZIndex = 4
-	titleLabel.Parent = header
+	titleLabel.Parent = headerBar
 
 	local statusLabel = Instance.new("TextLabel")
 	statusLabel.Size = UDim2.new(1, -80, 0, 12)
@@ -309,7 +308,7 @@ function SimpleAutoGui.new(options)
 	statusLabel.Font = Enum.Font.Gotham
 	statusLabel.TextSize = 10
 	statusLabel.ZIndex = 4
-	statusLabel.Parent = header
+	statusLabel.Parent = headerBar
 
 	local minimizeBtn = Instance.new("TextButton")
 	minimizeBtn.Size = UDim2.fromOffset(26, 26)
@@ -321,7 +320,7 @@ function SimpleAutoGui.new(options)
 	minimizeBtn.TextSize = 16
 	minimizeBtn.AutoButtonColor = true
 	minimizeBtn.ZIndex = 5
-	minimizeBtn.Parent = header
+	minimizeBtn.Parent = headerBar
 	addCorner(minimizeBtn, 7)
 	addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
 
@@ -876,51 +875,51 @@ function SimpleAutoGui.new(options)
 	end
 
 	function controller:SetTheme(themeNameOrTable, shouldSave)
-		local t = type(themeNameOrTable) == "table" and themeNameOrTable or ColorThemes[themeNameOrTable]
-		if not t then return false end
+		local themeData = type(themeNameOrTable) == "table" and themeNameOrTable or ColorThemes[themeNameOrTable]
+		if not themeData then return false end
 		if type(themeNameOrTable) == "string" then
 			currentThemeName = themeNameOrTable
 		end
-		if t.Accent then
-			accentBar.BackgroundColor3 = t.Accent
-			nextThemeBtn.BackgroundColor3 = t.Accent
-			opacityFill.BackgroundColor3 = t.Accent
-			rightHandle.BackgroundColor3 = t.Accent
-			topHandle.BackgroundColor3 = t.Accent
-			bottomHandle.BackgroundColor3 = t.Accent
-			if avatarStroke then avatarStroke.Color = t.Accent end
+		if themeData.Accent then
+			accentBar.BackgroundColor3 = themeData.Accent
+			nextThemeBtn.BackgroundColor3 = themeData.Accent
+			opacityFill.BackgroundColor3 = themeData.Accent
+			rightHandle.BackgroundColor3 = themeData.Accent
+			topHandle.BackgroundColor3 = themeData.Accent
+			bottomHandle.BackgroundColor3 = themeData.Accent
+			if avatarStroke then avatarStroke.Color = themeData.Accent end
 			if floatBtnRef then
 				local fStroke = floatBtnRef:FindFirstChildOfClass("UIStroke")
-				if fStroke then fStroke.Color = t.Accent end
+				if fStroke then fStroke.Color = themeData.Accent end
 			end
 			for _, fill in ipairs(sliderFills) do
-				fill.BackgroundColor3 = t.Accent
+				fill.BackgroundColor3 = themeData.Accent
 			end
 		end
-		if t.PanelBg then
-			frame.BackgroundColor3 = t.PanelBg
-			if floatBtnRef then floatBtnRef.BackgroundColor3 = t.PanelBg end
+		if themeData.PanelBg then
+			frame.BackgroundColor3 = themeData.PanelBg
+			if floatBtnRef then floatBtnRef.BackgroundColor3 = themeData.PanelBg end
 		end
-		if t.HeaderBg then
-			header.BackgroundColor3 = t.HeaderBg
-			headerFix.BackgroundColor3 = t.HeaderBg
+		if themeData.HeaderBg then
+			headerBar.BackgroundColor3 = themeData.HeaderBg
+			headerFix.BackgroundColor3 = themeData.HeaderBg
 		end
-		if t.RowBg then
-			row.BackgroundColor3 = t.RowBg
-			themeCard.BackgroundColor3 = t.RowBg
-			opacityCard.BackgroundColor3 = t.RowBg
-			miscCard.BackgroundColor3 = t.RowBg
-			minimizeBtn.BackgroundColor3 = t.RowBg
-			if profileCard then profileCard.BackgroundColor3 = t.RowBg end
+		if themeData.RowBg then
+			row.BackgroundColor3 = themeData.RowBg
+			themeCard.BackgroundColor3 = themeData.RowBg
+			opacityCard.BackgroundColor3 = themeData.RowBg
+			miscCard.BackgroundColor3 = themeData.RowBg
+			minimizeBtn.BackgroundColor3 = themeData.RowBg
+			if profileCard then profileCard.BackgroundColor3 = themeData.RowBg end
 			for _, sRow in ipairs(sliderRows) do
-				sRow.BackgroundColor3 = t.RowBg
+				sRow.BackgroundColor3 = themeData.RowBg
 			end
 		end
-		if t.Stroke then
-			panelStroke.Color = t.Stroke
+		if themeData.Stroke then
+			panelStroke.Color = themeData.Stroke
 			if profileCard then
 				local pStroke = profileCard:FindFirstChildOfClass("UIStroke")
-				if pStroke then pStroke.Color = t.Stroke end
+				if pStroke then pStroke.Color = themeData.Stroke end
 			end
 		end
 		refreshTabVisual()
@@ -950,7 +949,7 @@ function SimpleAutoGui.new(options)
 		opacityLabel.Text = ("Transparency: %d%%"):format(math.floor(pct + 0.5))
 
 		frame.BackgroundTransparency = p
-		header.BackgroundTransparency = p
+		headerBar.BackgroundTransparency = p
 		headerFix.BackgroundTransparency = p
 		row.BackgroundTransparency = math.max(p, row.BackgroundTransparency)
 		themeCard.BackgroundTransparency = math.max(p, themeCard.BackgroundTransparency)
@@ -1205,7 +1204,7 @@ function SimpleAutoGui.new(options)
 
 	-- Drag panel via Header
 	local dragging, dragStart, startPos
-	header.InputBegan:Connect(function(input)
+	headerBar.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = input
 			dragStart = input.Position
@@ -1346,4 +1345,3 @@ function SimpleAutoGui.new(options)
 end
 
 return SimpleAutoGui
-```[cite: 1, 2]
