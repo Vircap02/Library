@@ -1,1388 +1,1120 @@
--- Panel 3D profesional (PC + HP): tab, search, tombol, saklar, slider, input, dropdown, keybind, config, autosave, drag, minimize, close
+-- Panel 3D profesional (PC + HP): tab, tombol, saklar, drag, minimize, close
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local HttpService = game:GetService("HttpService")
-local RunService = game:GetService("RunService")
 
 local Library = {}
 
-local function pilihFont(namaEnum, fallback)
-	local ok, val = pcall(function() return Enum.Font[namaEnum] end)
-	return (ok and val) or fallback
+function Library.new(opsi)
+opsi = opsi or {}
+local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.0"
+local NAMA = "Panel3D"
+-- Arimo (mirip Arial) dipakai kalau file Tahoma tidak ada
+local FONT_JUDUL = Enum.Font.ArimoBold
+local FONT_ISI = Enum.Font.Arimo
+local resetSkala -- diisi di bagian pegangan ukuran
+local L, T, TH = 260, 476, 52
+local lebar, tinggi = L, T -- ukuran saat ini
+
+local C = {
+	latar = Color3.fromRGB(24, 26, 32),
+	kartu = Color3.fromRGB(34, 37, 45),
+	tepi = Color3.fromRGB(12, 13, 17),
+	garis = Color3.fromRGB(55, 60, 72),
+	aksen = Color3.fromRGB(76, 141, 255),
+	teks = Color3.fromRGB(236, 238, 243),
+	redup = Color3.fromRGB(140, 147, 162),
+	merah = Color3.fromRGB(224, 82, 92),
+}
+
+local parent
+if gethui then
+	parent = gethui()
+else
+	local ok, core = pcall(function()
+		local c = game:GetService("CoreGui")
+		c:GetChildren()
+		return c
+	end)
+	parent = ok and core or Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+local lama = parent:FindFirstChild(NAMA)
+if lama then lama:Destroy() end
+
+local function buat(kelas, props, induk)
+	local o = Instance.new(kelas)
+	if o:IsA("GuiObject") then o.BorderSizePixel = 0 end
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = induk
+	return o
+end
+local function sudut(o, r)
+	buat("UICorner", {CornerRadius = UDim.new(0, r)}, o)
+end
+local function tween(o, props)
+	TweenService:Create(o, TweenInfo.new(0.18, Enum.EasingStyle.Quad), props):Play()
+end
+local function label(induk, teks, ukuran, posisi, warna, besar, font)
+	return buat("TextLabel", {
+		Text = teks, Size = ukuran, Position = posisi, TextColor3 = warna,
+		TextSize = besar, Font = font or FONT_ISI,
+		BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
+	}, induk)
 end
 
-function Library.new(opsi)
-	opsi = opsi or {}
-	local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.4"
-	local NAMA = "Panel3D"
-	local FONT_JUDUL = pilihFont("BuilderSansBold", Enum.Font.GothamBold)
-	local FONT_ISI = pilihFont("BuilderSansMedium", Enum.Font.GothamMedium)
-	local resetSkala
-	local L, T, TH = 264, 476, 52
-	local lebar, tinggi = L, T
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn = NAMA, false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+pcall(function() gui.Parent = parent end)
+if not gui.Parent then gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui") end
 
-	local C = {
-		latar = Color3.fromRGB(24, 26, 32),
-		kartu = Color3.fromRGB(34, 37, 45),
-		tepi = Color3.fromRGB(12, 13, 17),
-		garis = Color3.fromRGB(55, 60, 72),
-		aksen = Color3.fromRGB(76, 141, 255),
-		teks = Color3.fromRGB(236, 238, 243),
-		redup = Color3.fromRGB(145, 152, 168),
-		merah = Color3.fromRGB(224, 82, 92),
-	}
+-- Pembersih: semua yang didaftarkan di sini dijalankan sekali saat panel ditutup
+local daftarBersih, sudahBersih = {}, false
+local function saatTutup(fn)
+	table.insert(daftarBersih, fn)
+end
+local function bersihkan()
+	if sudahBersih then return end
+	sudahBersih = true
+	for _, fn in ipairs(daftarBersih) do
+		local ok, err = pcall(fn)
+		if not ok then warn("Gagal reset:", err) end
+	end
+	table.clear(daftarBersih)
+end
+gui.Destroying:Connect(bersihkan)
 
-	local parent
-	if gethui then
-		parent = gethui()
-	else
-		local ok, core = pcall(function()
-			local c = game:GetService("CoreGui")
-			c:GetChildren()
-			return c
-		end)
-		parent = ok and core or Players.LocalPlayer:WaitForChild("PlayerGui")
-	end
-	local lama = parent:FindFirstChild(NAMA)
-	if lama then lama:Destroy() end
+-- ===== SIMPAN OTOMATIS (file JSON di folder workspace executor) =====
+local HttpService = game:GetService("HttpService")
+local namaFile = (opsi.config or JUDUL):gsub("[^%w_%-]", "_")
+if opsi.perGame then namaFile = namaFile .. "_" .. game.PlaceId end
+local FOLDER = "PanelConfig"
+local pathFile = FOLDER .. "/" .. namaFile .. ".json"
+local bisaSimpan = writefile ~= nil and readfile ~= nil and isfile ~= nil
+local simpanan, menunggu = {}, false
 
-	local function buat(kelas, props, induk)
-		local o = Instance.new(kelas)
-		if o:IsA("GuiObject") then o.BorderSizePixel = 0 end
-		for k, v in pairs(props) do o[k] = v end
-		o.Parent = induk
-		return o
-	end
-	local function sudut(o, r)
-		buat("UICorner", {CornerRadius = UDim.new(0, r)}, o)
-	end
-	local function tween(o, props, waktu, gaya)
-		TweenService:Create(o, TweenInfo.new(waktu or 0.18, gaya or Enum.EasingStyle.Quad), props):Play()
-	end
-	local function label(induk, teks, ukuran, posisi, warna, besar, font)
-		return buat("TextLabel", {
-			Text = teks, Size = ukuran, Position = posisi, TextColor3 = warna,
-			TextSize = besar, Font = font or FONT_ISI,
-			BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
-		}, induk)
-	end
-
-	local gui = Instance.new("ScreenGui")
-	gui.Name, gui.ResetOnSpawn = NAMA, false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	pcall(function() gui.Parent = parent end)
-	if not gui.Parent then gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui") end
-
-	-- Pembersih saat panel ditutup
-	local daftarBersih, sudahBersih = {}, false
-	local function saatTutup(fn)
-		table.insert(daftarBersih, fn)
-	end
-	local function bersihkan()
-		if sudahBersih then return end
-		sudahBersih = true
-		for _, fn in ipairs(daftarBersih) do
-			local ok, err = pcall(fn)
-			if not ok then warn("Gagal reset:", err) end
+if bisaSimpan then
+	pcall(function()
+		if makefolder and isfolder and not isfolder(FOLDER) then makefolder(FOLDER) end
+		if isfile(pathFile) then
+			local data = HttpService:JSONDecode(readfile(pathFile))
+			if type(data) == "table" then simpanan = data end
 		end
-		table.clear(daftarBersih)
+	end)
+end
+
+local function tulisConfig()
+	if not bisaSimpan then return end
+	pcall(function() writefile(pathFile, HttpService:JSONEncode(simpanan)) end)
+end
+local function simpan(kunci, nilai)
+	simpanan[kunci] = nilai
+	if menunggu then return end
+	menunggu = true
+	task.delay(1, function() -- ditunda 1 detik agar slider tidak menulis file terus-menerus
+		menunggu = false
+		tulisConfig()
+	end)
+end
+local function ambil(kunci, bawaan)
+	local v = simpanan[kunci]
+	if v == nil then return bawaan end
+	return v
+end
+saatTutup(function()
+	if menunggu then
+		menunggu = false
+		tulisConfig()
 	end
-	gui.Destroying:Connect(bersihkan)
+end)
 
-	local root = buat("Frame", {
-		Size = UDim2.fromOffset(L, T), Position = UDim2.fromOffset(30, 30),
-		BackgroundTransparency = 1,
-	}, gui)
-	local layar = workspace.CurrentCamera.ViewportSize
-	local skala = buat("UIScale", {Scale = math.min(1, (layar.Y - 70) / (T + 8))}, root)
-	local ukuran = skala.Scale
+-- Posisi dan ukuran terakhir
+local ukSimpan = ambil("_sys/ukuran", nil)
+if type(ukSimpan) == "table" then
+	lebar = math.clamp(tonumber(ukSimpan.w) or L, 200, 520)
+	tinggi = math.clamp(tonumber(ukSimpan.h) or T, 240, 640)
+end
+local posPanel = UDim2.fromOffset(30, 30)
+local posSimpan = ambil("_sys/pos", nil)
+if type(posSimpan) == "table" then
+	local v = workspace.CurrentCamera.ViewportSize
+	posPanel = UDim2.fromOffset(
+		math.clamp(tonumber(posSimpan[1]) or 30, 0, math.max(0, v.X - 80)),
+		math.clamp(tonumber(posSimpan[2]) or 30, 0, math.max(0, v.Y - 80)))
+end
 
-	-- Ketebalan 3D
-	for i = 6, 1, -1 do
-		sudut(buat("Frame", {
-			Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(i, i),
-			BackgroundColor3 = C.tepi, BackgroundTransparency = (i - 1) * 0.12,
-		}, root), 12)
-	end
+local root = buat("Frame", {
+	Size = UDim2.fromOffset(lebar, tinggi), Position = posPanel,
+	BackgroundTransparency = 1,
+}, gui)
+local layar = workspace.CurrentCamera.ViewportSize
+buat("UIScale", {Scale = math.min(1, (layar.Y - 70) / (T + 8))}, root)
 
-	local muka = buat("Frame", {
-		Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.latar, ClipsDescendants = true,
-	}, root)
-	sudut(muka, 12)
-	buat("UIStroke", {Color = C.garis}, muka)
-
-	-- Header
-	local header = buat("Frame", {
-		Size = UDim2.new(1, 0, 0, TH), BackgroundTransparency = 1, Active = true,
-	}, muka)
+-- Ketebalan 3D
+for i = 6, 1, -1 do
 	sudut(buat("Frame", {
-		Size = UDim2.fromOffset(4, 26), Position = UDim2.fromOffset(12, 13),
-		BackgroundColor3 = C.aksen,
-	}, header), 2)
-	label(header, JUDUL, UDim2.new(1, -110, 0, 18), UDim2.fromOffset(24, 9), C.teks, 16, FONT_JUDUL)
-	label(header, SUBJUDUL, UDim2.new(1, -110, 0, 14), UDim2.fromOffset(24, 29), C.redup, 11)
+		Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(i, i),
+		BackgroundColor3 = C.tepi, BackgroundTransparency = (i - 1) * 0.12,
+	}, root), 12)
+end
 
-	local function tombolHeader(teks, x, warnaHover)
-		local b = buat("TextButton", {
-			Text = teks, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, x, 0, 12),
-			BackgroundColor3 = C.kartu, TextColor3 = C.teks, TextSize = 15,
-			Font = FONT_JUDUL, AutoButtonColor = false,
-		}, header)
-		sudut(b, 7)
-		b.MouseEnter:Connect(function() tween(b, {BackgroundColor3 = warnaHover}) end)
-		b.MouseLeave:Connect(function() tween(b, {BackgroundColor3 = C.kartu}) end)
-		return b
-	end
-	local btnMin = tombolHeader("—", -70, C.garis)
-	local btnTutup = tombolHeader("×", -38, C.merah)
+local muka = buat("Frame", {
+	Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.latar, ClipsDescendants = true,
+}, root)
+sudut(muka, 12)
+buat("UIStroke", {Color = C.garis}, muka)
 
-	local badan = buat("Frame", {
-		Size = UDim2.new(1, 0, 1, -TH), Position = UDim2.fromOffset(0, TH),
-		BackgroundTransparency = 1, ClipsDescendants = true,
-	}, muka)
-	buat("Frame", {Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = C.garis}, badan)
+-- Header
+local header = buat("Frame", {
+	Size = UDim2.new(1, 0, 0, TH), BackgroundTransparency = 1, Active = true,
+}, muka)
+sudut(buat("Frame", {
+	Size = UDim2.fromOffset(4, 26), Position = UDim2.fromOffset(12, 13),
+	BackgroundColor3 = C.aksen,
+}, header), 2)
+label(header, JUDUL, UDim2.new(1, -110, 0, 18), UDim2.fromOffset(24, 9), C.teks, 17, FONT_JUDUL)
+label(header, SUBJUDUL, UDim2.new(1, -110, 0, 14), UDim2.fromOffset(24, 29), C.redup, 11)
 
-	-- Antrean notifikasi melayang
-	local notifAktif, sedangToast = true, false
-	local antreanNotif = {}
-	local toastAktif
+local function tombolHeader(teks, x, warnaHover)
+	local b = buat("TextButton", {
+		Text = teks, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, x, 0, 12),
+		BackgroundColor3 = C.kartu, TextColor3 = C.teks, TextSize = 16,
+		Font = FONT_JUDUL, AutoButtonColor = false,
+	}, header)
+	sudut(b, 7)
+	b.MouseEnter:Connect(function() tween(b, {BackgroundColor3 = warnaHover}) end)
+	b.MouseLeave:Connect(function() tween(b, {BackgroundColor3 = C.kartu}) end)
+	return b
+end
+local btnMin = tombolHeader("—", -70, C.garis)
+local btnTutup = tombolHeader("×", -38, C.merah)
 
-	local function tampilkanToast(teks)
-		sedangToast = true
-		if toastAktif then toastAktif:Destroy() end
-		local t = buat("Frame", {
-			Size = UDim2.fromOffset(224, 40), Position = UDim2.new(1, 20, 1, -60),
-			BackgroundColor3 = C.kartu, ZIndex = 20,
-		}, gui)
-		toastAktif = t
-		sudut(t, 8)
-		buat("UIStroke", {Color = C.aksen}, t)
-		local lbl = label(t, teks, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
-		lbl.TextTruncate = Enum.TextTruncate.AtEnd
-		tween(t, {Position = UDim2.new(1, -238, 1, -60)})
-		task.delay(1.8, function()
-			if t and t.Parent then
-				tween(t, {Position = UDim2.new(1, 20, 1, -60)})
-				task.wait(0.22)
-				if t and t.Parent then t:Destroy() end
-			end
-			if #antreanNotif > 0 and not sudahBersih then
-				tampilkanToast(table.remove(antreanNotif, 1))
-			else
-				sedangToast = false
-			end
-		end)
-	end
+local badan = buat("Frame", {
+	Size = UDim2.new(1, 0, 1, -TH), Position = UDim2.fromOffset(0, TH),
+	BackgroundTransparency = 1, ClipsDescendants = true,
+}, muka)
+buat("Frame", {Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = C.garis}, badan)
 
-	local function notif(teks)
-		if not notifAktif or sudahBersih then return end
-		if sedangToast then
-			if #antreanNotif < 5 then table.insert(antreanNotif, teks) end
-		else
-			tampilkanToast(teks)
-		end
-	end
-
-	-- Sistem simpan, muat & auto save konfigurasi
-	local configHandlers = {}
-	local memoriConfig = {}
-	local namaFileConfig = "Panel3D_" .. (JUDUL:gsub("[^%w_]", "_")) .. ".json"
-	local terapkanTampilan
-	local autoSaveAktif = opsi.autosave ~= false
-	local sedangMuatConfig = false
-	local tokenAutoSave = 0
-
-	local function kumpulkanConfig()
-		local data = {
-			posisi = {root.Position.X.Scale, root.Position.X.Offset, root.Position.Y.Scale, root.Position.Y.Offset},
-			ukuran = {lebar, tinggi},
-			notif = notifAktif,
-			autosave = autoSaveAktif,
-		}
-		for kunci, handler in pairs(configHandlers) do
-			if handler.get then
-				data[kunci] = handler.get()
-			end
-		end
-		return data
-	end
-
-	local function simpanConfig()
-		local okEncode, encoded = pcall(function()
-			return HttpService:JSONEncode(kumpulkanConfig())
-		end)
-		if not okEncode then return false end
-		memoriConfig[namaFileConfig] = encoded
-		if writefile then
-			pcall(writefile, namaFileConfig, encoded)
-		end
-		return true
-	end
-
-	local function jadwalkanAutoSave()
-		if not autoSaveAktif or sedangMuatConfig or sudahBersih then return end
-		tokenAutoSave += 1
-		local tokenSaatIni = tokenAutoSave
-		task.delay(0.35, function()
-			if sudahBersih or not autoSaveAktif or tokenAutoSave ~= tokenSaatIni then return end
-			simpanConfig()
-		end)
-	end
-
-	local function terapkanConfig(data)
-		if type(data) ~= "table" then return false end
-		sedangMuatConfig = true
-		local ok, err = pcall(function()
-			if type(data.posisi) == "table" and #data.posisi == 4 then
-				root.Position = UDim2.new(data.posisi[1], data.posisi[2], data.posisi[3], data.posisi[4])
-			end
-			if type(data.ukuran) == "table" and #data.ukuran == 2 then
-				lebar = math.clamp(tonumber(data.ukuran[1]) or L, 200, 520)
-				tinggi = math.clamp(tonumber(data.ukuran[2]) or T, 240, 640)
-				root.Size = UDim2.fromOffset(lebar, tinggi)
-			end
-			if type(data.notif) == "boolean" then
-				notifAktif = data.notif
-			end
-			if type(data.autosave) == "boolean" then
-				autoSaveAktif = data.autosave
-			end
-			for kunci, nilai in pairs(data) do
-				local handler = configHandlers[kunci]
-				if handler and handler.set then
-					pcall(handler.set, nilai)
-				end
-			end
-			if terapkanTampilan then terapkanTampilan() end
-		end)
-		sedangMuatConfig = false
-		return ok and not err
-	end
-
-	local function muatConfig()
-		local raw
-		if isfile and readfile then
-			local okFile, isi = pcall(function()
-				if isfile(namaFileConfig) then return readfile(namaFileConfig) end
-			end)
-			if okFile and type(isi) == "string" and #isi > 0 then
-				raw = isi
-			end
-		end
-		if not raw then
-			raw = memoriConfig[namaFileConfig]
-		end
-		if not raw then return false end
-		local okDecode, decoded = pcall(function()
-			return HttpService:JSONDecode(raw)
-		end)
-		if not okDecode then return false end
-		return terapkanConfig(decoded)
-	end
-
-	-- Tab & Search
-	local halaman = {}
-	local adaTabUser = false
-	local barTab = buat("Frame", {
-		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 10),
-		BackgroundTransparency = 1,
-	}, badan)
-	buat("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
-		SortOrder = Enum.SortOrder.LayoutOrder,
+-- Tab
+local halaman = {}
+local barTab = buat("Frame", {
+	Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 10),
+	BackgroundTransparency = 1,
+}, badan)
+buat("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, barTab)
+local function buatTab(nama, urut)
+	local tab = buat("TextButton", {
+		Text = nama, LayoutOrder = urut,
+		BackgroundColor3 = C.kartu, TextColor3 = C.redup, TextSize = 14,
+		Font = FONT_JUDUL, AutoButtonColor = false,
 	}, barTab)
-
-	local function buatTab(nama, urut)
-		local tab = buat("TextButton", {
-			Text = nama, LayoutOrder = urut,
-			BackgroundColor3 = C.kartu, TextColor3 = C.redup, TextSize = 13,
-			Font = FONT_JUDUL, AutoButtonColor = false,
-		}, barTab)
-		sudut(tab, 7)
-		tab.TextTruncate = Enum.TextTruncate.AtEnd
-		buat("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, tab)
-
-		local wadahHal = buat("Frame", {
-			Size = UDim2.new(1, -24, 1, -138), Position = UDim2.fromOffset(12, 48),
-			BackgroundTransparency = 1, Visible = false, ClipsDescendants = true,
-		}, badan)
-
-		local barCari = buat("Frame", {
-			Size = UDim2.new(1, 0, 0, 30), Position = UDim2.fromOffset(0, 0),
-			BackgroundColor3 = C.kartu, Visible = false,
-		}, wadahHal)
-		sudut(barCari, 7)
-		buat("UIStroke", {Color = C.garis}, barCari)
-		local kotakCari = buat("TextBox", {
-			Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0),
-			BackgroundTransparency = 1, Text = "", PlaceholderText = "Cari fitur...",
-			PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 13,
-			Font = FONT_ISI, ClearTextOnFocus = false,
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}, barCari)
-
-		local hal = buat("ScrollingFrame", {
-			Size = UDim2.new(1, 4, 1, 0), Position = UDim2.fromOffset(0, 0),
-			BackgroundTransparency = 1, ScrollBarThickness = 3,
-			ScrollBarImageColor3 = C.aksen, CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		}, wadahHal)
-		local layoutHal = buat("UIListLayout", {
-			Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
-		}, hal)
-
-		local itemTerdaftar = {}
-		local function saringItem()
-			local q = kotakCari.Text:lower():gsub("^%s+", ""):gsub("%s+$", "")
-			for _, entri in ipairs(itemTerdaftar) do
-				if q == "" or entri.kunci == "" then
-					entri.objek.Visible = true
-				else
-					entri.objek.Visible = entri.kunci:lower():find(q, 1, true) ~= nil
-				end
-			end
-		end
-
-		kotakCari:GetPropertyChangedSignal("Text"):Connect(saringItem)
-
-		local function aturModeCari(aktif)
-			barCari.Visible = aktif
-			if aktif then
-				hal.Position = UDim2.fromOffset(0, 36)
-				hal.Size = UDim2.new(1, 4, 1, -36)
-			else
-				kotakCari.Text = ""
-				hal.Position = UDim2.fromOffset(0, 0)
-				hal.Size = UDim2.new(1, 4, 1, 0)
-			end
-		end
-
-		table.insert(halaman, {
-			tab = tab, wadah = wadahHal, hal = hal, layout = layoutHal,
-			bobot = math.max(utf8.len(nama), 8),
-		})
-		local n, total = #halaman, 0
-		for _, h in ipairs(halaman) do total += h.bobot end
+	sudut(tab, 7)
+	-- teks selalu muat di dalam tab
+	tab.TextScaled, tab.TextTruncate = true, Enum.TextTruncate.AtEnd
+	buat("UITextSizeConstraint", {MaxTextSize = 13, MinTextSize = 8}, tab)
+	buat("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, tab)
+	local hal = buat("ScrollingFrame", {
+		Name = nama, Size = UDim2.new(1, -20, 1, -138), Position = UDim2.fromOffset(12, 50),
+		BackgroundTransparency = 1, Visible = false, ScrollBarThickness = 3,
+		ScrollBarImageColor3 = C.aksen, CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, badan)
+	buat("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, hal)
+	table.insert(halaman, {tab = tab, hal = hal, bobot = math.max(utf8.len(nama), 8)})
+	-- lebar tiap tab sebanding dengan panjang namanya
+	local n, total = #halaman, 0
+	for _, h in ipairs(halaman) do total += h.bobot end
+	for _, h in ipairs(halaman) do
+		local porsi = h.bobot / total
+		h.tab.Size = UDim2.new(porsi, -8 * (n - 1) * porsi, 1, 0)
+	end
+	local function pilih()
 		for _, h in ipairs(halaman) do
-			local porsi = h.bobot / total
-			h.tab.Size = UDim2.new(porsi, -8 * (n - 1) * porsi, 1, 0)
-		end
-
-		local function pilih()
-			for _, h in ipairs(halaman) do
-				local aktif = h.tab == tab
-				h.wadah.Visible = aktif
-				if aktif then
-					h.wadah.Position = UDim2.fromOffset(40, 48)
-					tween(h.wadah, {Position = UDim2.fromOffset(12, 48)})
-				end
-				h.tab.BackgroundColor3 = aktif and C.aksen or C.kartu
-				h.tab.TextColor3 = aktif and C.teks or C.redup
+			local aktif = h.tab == tab
+			h.hal.Visible = aktif
+			if aktif then
+				h.hal.Position = UDim2.fromOffset(40, 50)
+				tween(h.hal, {Position = UDim2.fromOffset(12, 50)})
 			end
+			h.tab.BackgroundColor3 = aktif and C.aksen or C.kartu
+			h.tab.TextColor3 = aktif and C.teks or C.redup
 		end
-		tab.Activated:Connect(pilih)
-		return hal, pilih, aturModeCari, itemTerdaftar
 	end
+	tab.Activated:Connect(pilih)
+	return hal, pilih
+end
 
-	-- Baris kartu timbul
-	local urutan = 0
-	local function buatWadah(hal, tinggiBaris, kataKunci, daftarItem)
-		urutan += 1
-		local wadah = buat("Frame", {
-			Size = UDim2.new(1, -8, 0, tinggiBaris + 3), BackgroundTransparency = 1, LayoutOrder = urutan,
-		}, hal)
-		sudut(buat("Frame", {
-			Size = UDim2.new(1, 0, 0, tinggiBaris), Position = UDim2.fromOffset(0, 3),
-			BackgroundColor3 = C.tepi,
-		}, wadah), 8)
-		local b = buat("TextButton", {
-			Text = "", Size = UDim2.new(1, 0, 0, tinggiBaris),
-			BackgroundColor3 = C.kartu, AutoButtonColor = false,
-		}, wadah)
-		sudut(b, 8)
-		b.ClipsDescendants = true
-		b.InputBegan:Connect(function(i)
-			if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
-			local s = root:FindFirstChildOfClass("UIScale").Scale
-			local x = (i.Position.X - b.AbsolutePosition.X) / s
-			local r = buat("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, tinggiBaris / 2),
-				Size = UDim2.fromOffset(0, 0), BackgroundColor3 = C.aksen, BackgroundTransparency = 0.5,
-			}, b)
-			sudut(r, 200)
-			TweenService:Create(r, TweenInfo.new(0.5), {Size = UDim2.fromOffset(460, 460), BackgroundTransparency = 1}):Play()
-			task.delay(0.5, function() if r and r.Parent then r:Destroy() end end)
-		end)
-		b.MouseButton1Down:Connect(function() b.Position = UDim2.fromOffset(0, 2) end)
-		b.MouseButton1Up:Connect(function() b.Position = UDim2.new() end)
-		b.MouseEnter:Connect(function() tween(b, {BackgroundColor3 = C.garis}) end)
-		b.MouseLeave:Connect(function()
-			b.Position = UDim2.new()
-			tween(b, {BackgroundColor3 = C.kartu})
-		end)
-		if daftarItem then
-			table.insert(daftarItem, {objek = wadah, kunci = kataKunci or ""})
-		end
-		return wadah, b
-	end
+-- Notifikasi melayang
+local notifAktif, toastAktif = true, nil
+local function notif(teks)
+	if not notifAktif then return end
+	if toastAktif then toastAktif:Destroy() end
+	local t = buat("Frame", {
+		Size = UDim2.fromOffset(220, 40), Position = UDim2.new(1, 20, 1, -60),
+		BackgroundColor3 = C.kartu,
+	}, gui)
+	toastAktif = t
+	sudut(t, 8)
+	buat("UIStroke", {Color = C.aksen}, t)
+	label(t, teks, UDim2.new(1, -20, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
+	tween(t, {Position = UDim2.new(1, -234, 1, -60)})
+	task.delay(2, function()
+		if not t.Parent then return end
+		tween(t, {Position = UDim2.new(1, 20, 1, -60)})
+		task.wait(0.25)
+		t:Destroy()
+	end)
+end
 
-	local function baris(hal, teks, daftarItem)
-		local _, b = buatWadah(hal, 40, teks, daftarItem)
-		if teks and teks ~= "" then
-			local lbl = label(b, teks, UDim2.new(1, -56, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
-			lbl.TextTruncate = Enum.TextTruncate.AtEnd
-		end
-		return b
-	end
-
-	local function tambahTombol(hal, teks, aksi, daftarItem)
-		local b = baris(hal, teks, daftarItem)
-		label(b, "›", UDim2.fromOffset(14, 38), UDim2.new(1, -24, 0, 0), C.redup, 20)
-		b.Activated:Connect(function()
-			if sudahBersih then return end
-			b.Position = UDim2.new()
-			notif(teks .. " dijalankan")
-			if aksi then aksi() end
-		end)
-	end
-
-	local function tambahSaklar(hal, teks, aksi, awal, daftarItem, idConfig, skipAutoSave)
-		local b = baris(hal, teks, daftarItem)
-		local rel = buat("Frame", {
-			Size = UDim2.fromOffset(36, 20), Position = UDim2.new(1, -46, 0, 10),
-			BackgroundColor3 = C.garis,
+-- Baris kartu timbul
+local urutan = 0
+local function baris(hal, teks)
+	urutan += 1
+	local wadah = buat("Frame", {
+		Size = UDim2.new(1, -8, 0, 43), BackgroundTransparency = 1, LayoutOrder = urutan,
+	}, hal)
+	sudut(buat("Frame", {
+		Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 3),
+		BackgroundColor3 = C.tepi,
+	}, wadah), 8)
+	local b = buat("TextButton", {
+		Text = "", Size = UDim2.new(1, 0, 0, 40),
+		BackgroundColor3 = C.kartu, AutoButtonColor = false,
+	}, wadah)
+	sudut(b, 8)
+	b.ClipsDescendants = true
+	b.InputBegan:Connect(function(i)
+		if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local skala = root:FindFirstChildOfClass("UIScale").Scale
+		local x = (i.Position.X - b.AbsolutePosition.X) / skala
+		local r = buat("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, 20),
+			Size = UDim2.fromOffset(0, 0), BackgroundColor3 = C.aksen, BackgroundTransparency = 0.5,
 		}, b)
-		rel:SetAttribute("Tetap", true)
-		sudut(rel, 10)
-		local knop = buat("Frame", {
-			Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(3, 3),
-			BackgroundColor3 = C.teks,
-		}, rel)
-		sudut(knop, 7)
-		knop:SetAttribute("Tetap", true)
+		sudut(r, 200)
+		TweenService:Create(r, TweenInfo.new(0.5), {Size = UDim2.fromOffset(460, 460), BackgroundTransparency = 1}):Play()
+		task.delay(0.5, function() r:Destroy() end)
+	end)
+	label(b, teks, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13)
+	b.MouseButton1Down:Connect(function() b.Position = UDim2.fromOffset(0, 2) end)
+	b.MouseButton1Up:Connect(function() b.Position = UDim2.new() end)
+	b.MouseEnter:Connect(function() tween(b, {BackgroundColor3 = C.garis}) end)
+	b.MouseLeave:Connect(function()
+		b.Position = UDim2.new()
+		tween(b, {BackgroundColor3 = C.kartu})
+	end)
+	return b
+end
 
-		local nyala = awal == true
-		local function setState(nilaiBaru, senyap)
-			nyala = not not nilaiBaru
-			rel.BackgroundColor3 = nyala and C.aksen or C.garis
-			knop.Position = UDim2.fromOffset(nyala and 19 or 3, 3)
-			if aksi then aksi(nyala) end
-			if not senyap then
-				notif(teks .. (nyala and " aktif" or " nonaktif"))
-				if not skipAutoSave then jadwalkanAutoSave() end
-			end
-		end
+local function tambahTombol(hal, teks, aksi)
+	local b = baris(hal, teks)
+	label(b, "›", UDim2.fromOffset(14, 38), UDim2.new(1, -24, 0, 0), C.redup, 22)
+	b.Activated:Connect(function()
+		if sudahBersih then return end
+		b.Position = UDim2.new()
+		notif(teks .. " dijalankan")
+		aksi()
+	end)
+end
 
+local function tambahSaklar(hal, teks, aksi, awal)
+	local b = baris(hal, teks)
+	local rel = buat("Frame", {
+		Size = UDim2.fromOffset(36, 20), Position = UDim2.new(1, -46, 0, 10),
+		BackgroundColor3 = C.garis,
+	}, b)
+	rel:SetAttribute("Tetap", true)
+	sudut(rel, 10)
+	local knop = buat("Frame", {
+		Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(3, 3),
+		BackgroundColor3 = C.teks,
+	}, rel)
+	sudut(knop, 7)
+	knop:SetAttribute("Tetap", true)
+	local kunci = hal.Name .. "/" .. teks
+	local nyala = ambil(kunci, awal == true) == true
+	if nyala then
+		rel.BackgroundColor3 = C.aksen
+		knop.Position = UDim2.fromOffset(19, 3)
+		task.spawn(aksi, true)
+	elseif awal == true then
+		task.spawn(aksi, false) -- bawaan aktif, tapi tersimpan nonaktif
+	end
+	saatTutup(function()
 		if nyala then
-			rel.BackgroundColor3 = C.aksen
-			knop.Position = UDim2.fromOffset(19, 3)
-			if aksi then task.spawn(aksi, true) end
+			nyala = false
+			aksi(false) -- matikan fitur yang masih aktif
 		end
+	end)
+	b.Activated:Connect(function()
+		if sudahBersih then return end
+		b.Position = UDim2.new()
+		nyala = not nyala
+		simpan(kunci, nyala)
+		tween(rel, {BackgroundColor3 = nyala and C.aksen or C.garis})
+		tween(knop, {Position = UDim2.fromOffset(nyala and 19 or 3, 3)})
+		aksi(nyala)
+		notif(teks .. (nyala and " aktif" or " nonaktif"))
+	end)
+end
 
-		saatTutup(function()
-			if nyala then
-				nyala = false
-				if aksi then aksi(false) end
+local status = label(badan, "RightShift: sembunyikan panel", UDim2.new(1, -24, 0, 24),
+	UDim2.new(0, 12, 1, -84), C.redup, 11)
+
+-- Footer profil pemain
+local pemain = Players.LocalPlayer
+local profil = buat("Frame", {
+	Size = UDim2.new(1, -24, 0, 48), Position = UDim2.new(0, 12, 1, -58),
+	BackgroundColor3 = C.kartu,
+}, badan)
+sudut(profil, 10)
+buat("UIStroke", {Color = C.garis}, profil)
+local foto = buat("ImageLabel", {
+	Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(6, 6),
+	BackgroundColor3 = C.latar,
+	Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(pemain.UserId),
+}, profil)
+sudut(foto, 18)
+buat("UIStroke", {Color = C.aksen, Thickness = 1.5}, foto)
+local titik = buat("Frame", {
+	Size = UDim2.fromOffset(10, 10), Position = UDim2.fromOffset(32, 32),
+	BackgroundColor3 = Color3.fromRGB(70, 210, 120), ZIndex = 2,
+}, profil)
+sudut(titik, 5)
+local nama = label(profil, pemain.DisplayName, UDim2.new(1, -60, 0, 18),
+	UDim2.fromOffset(52, 7), C.teks, 13, FONT_JUDUL)
+local akun = label(profil, "@" .. pemain.Name, UDim2.new(1, -60, 0, 14),
+	UDim2.fromOffset(52, 26), C.redup, 11)
+nama.TextTruncate = Enum.TextTruncate.AtEnd
+akun.TextTruncate = Enum.TextTruncate.AtEnd
+
+-- Drag, keybind, minimize, close
+local geser, mulai, posAwal
+header.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		geser, mulai, posAwal = i, i.Position, root.Position
+		i.Changed:Connect(function()
+			if i.UserInputState == Enum.UserInputState.End then
+				geser = nil
+				simpan("_sys/pos", {root.Position.X.Offset, root.Position.Y.Offset})
 			end
 		end)
+	end
+end)
+local k1 = UIS.InputChanged:Connect(function(i)
+	if geser and (i == geser or (geser.UserInputType == Enum.UserInputType.MouseButton1
+		and i.UserInputType == Enum.UserInputType.MouseMovement)) then
+		local d = i.Position - mulai
+		root.Position = UDim2.new(posAwal.X.Scale, posAwal.X.Offset + d.X,
+			posAwal.Y.Scale, posAwal.Y.Offset + d.Y)
+	end
+end)
+local k2 = UIS.InputBegan:Connect(function(i, diproses)
+	if not diproses and i.KeyCode == Enum.KeyCode.RightShift then
+		root.Visible = not root.Visible
+	end
+end)
+saatTutup(function()
+	k1:Disconnect()
+	k2:Disconnect()
+end)
+local kecil = false
+btnMin.Activated:Connect(function()
+	kecil = not kecil
+	btnMin.Text = kecil and "+" or "—"
+	tween(root, {Size = UDim2.fromOffset(lebar, kecil and TH or tinggi)})
+end)
+btnTutup.Activated:Connect(function()
+	bersihkan() -- reset dulu, baru animasi tutup
+	local sk = root:FindFirstChildOfClass("UIScale")
+	local t = TweenService:Create(sk, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = 0})
+	t.Completed:Connect(function() gui:Destroy() end)
+	t:Play()
+end)
 
-		b.Activated:Connect(function()
-			if sudahBersih then return end
-			b.Position = UDim2.new()
-			setState(not nyala, false)
-		end)
+-- Tab bawaan (selalu paling kanan)
+local setelan, bukaSetelan = buatTab("Pengaturan", 100)
+bukaSetelan()
+tambahSaklar(setelan, "Notifikasi", function(on) notifAktif = on end, true)
+tambahTombol(setelan, "Reset posisi & ukuran", function()
+	lebar, tinggi = L, T
+	resetSkala()
+	root.Position = UDim2.fromOffset(30, 30)
+	tween(root, {Size = UDim2.fromOffset(L, T)})
+	simpan("_sys/pos", {30, 30})
+	simpan("_sys/ukuran", {w = L, h = T, f = 1})
+end)
+tambahTombol(setelan, "Hapus config tersimpan", function()
+	simpanan, menunggu = {}, false
+	tulisConfig()
+	notif("Config dihapus. Buka ulang panel")
+end)
 
-		if idConfig then
-			configHandlers[idConfig] = {
-				get = function() return nyala end,
-				set = function(v) setState(v, true) end,
-			}
+-- ===== ANIMASI =====
+-- Garis tepi bercahaya yang berputar
+local tepi = muka:FindFirstChildOfClass("UIStroke")
+tepi.Color, tepi.Thickness = Color3.new(1, 1, 1), 1.8
+local kilau = buat("UIGradient", {Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, C.aksen),
+	ColorSequenceKeypoint.new(0.5, C.garis),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 100, 255)),
+})}, tepi)
+TweenService:Create(kilau, TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
+	{Rotation = 360}):Play()
+
+-- Muncul membesar saat dibuka
+local skala = root:FindFirstChildOfClass("UIScale")
+local skalaAsli = skala.Scale
+local ukuran = skalaAsli * ((type(ukSimpan) == "table" and math.clamp(tonumber(ukSimpan.f) or 1, 0.85, 1.4)) or 1)
+skala.Scale = ukuran * 0.6
+TweenService:Create(skala, TweenInfo.new(0.45, Enum.EasingStyle.Back), {Scale = ukuran}):Play()
+
+-- FPS langsung
+local frame, waktu = 0, os.clock()
+local k3 = game:GetService("RunService").RenderStepped:Connect(function()
+	frame += 1
+	local lewat = os.clock() - waktu
+	if lewat >= 1 then
+		status.Text = ("FPS %d  |  RightShift: sembunyikan"):format(frame / lewat)
+		frame, waktu = 0, os.clock()
+	end
+end)
+saatTutup(function() k3:Disconnect() end)
+
+notif("Panel siap digunakan")
+
+-- ===== TOMBOL MELAYANG (buka/sembunyikan, cocok untuk HP) =====
+local bulat = buat("TextButton", {
+	Text = "≡", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -58, 0.4, 0),
+	BackgroundColor3 = C.latar, TextColor3 = C.teks, TextSize = 24,
+	Font = FONT_JUDUL, AutoButtonColor = false,
+}, gui)
+sudut(bulat, 22)
+local cincin = buat("UIStroke", {
+	Color = C.aksen, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+}, bulat)
+TweenService:Create(cincin, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{Transparency = 0.7}):Play()
+bulat.Activated:Connect(function()
+	root.Visible = not root.Visible
+	if root.Visible then
+		skala.Scale = ukuran * 0.6
+		TweenService:Create(skala, TweenInfo.new(0.35, Enum.EasingStyle.Back), {Scale = ukuran}):Play()
+	end
+end)
+
+-- ===== SLIDER =====
+local function tambahSlider(hal, teks, min, maks, awal, aksi, satuan)
+	satuan = satuan or ""
+	local kunci = hal.Name .. "/" .. teks
+	local nilaiAwal = math.clamp(tonumber(ambil(kunci, awal)) or awal, min, maks)
+	local b = baris(hal, "")
+	b.Parent.Size = UDim2.new(1, -8, 0, 43)
+	local judul = label(b, teks .. ": " .. nilaiAwal .. satuan, UDim2.new(1, -24, 0, 22),
+		UDim2.fromOffset(12, 2), C.teks, 13)
+	local jalur = buat("Frame", {
+		Size = UDim2.new(1, -24, 0, 6), Position = UDim2.fromOffset(12, 28),
+		BackgroundColor3 = C.garis,
+	}, b)
+	sudut(jalur, 3)
+	jalur:SetAttribute("Tetap", true)
+	local isiJalur = buat("Frame", {
+		Size = UDim2.fromScale((nilaiAwal - min) / (maks - min), 1), BackgroundColor3 = C.aksen,
+	}, jalur)
+	sudut(isiJalur, 3)
+	isiJalur:SetAttribute("Tetap", true)
+
+	local aktif
+	local function atur(x)
+		local r = math.clamp((x - jalur.AbsolutePosition.X) / jalur.AbsoluteSize.X, 0, 1)
+		local nilai = math.floor(min + (maks - min) * r + 0.5)
+		isiJalur.Size = UDim2.fromScale(r, 1)
+		judul.Text = teks .. ": " .. nilai .. satuan
+		return nilai
+	end
+	local terakhir = nilaiAwal
+	if nilaiAwal ~= awal then task.spawn(aksi, nilaiAwal) end
+	b.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			aktif, hal.ScrollingEnabled = i, false
+			terakhir = atur(i.Position.X)
+			aksi(terakhir)
 		end
+	end)
+	local a = UIS.InputChanged:Connect(function(i)
+		if aktif and (i == aktif or i.UserInputType == Enum.UserInputType.MouseMovement) then
+			terakhir = atur(i.Position.X)
+			aksi(terakhir)
+		end
+	end)
+	local z = UIS.InputEnded:Connect(function(i)
+		if aktif and (i == aktif or i.UserInputType == Enum.UserInputType.MouseButton1) then
+			aktif, hal.ScrollingEnabled = nil, true
+			simpan(kunci, terakhir)
+			aksi(terakhir)
+		end
+	end)
+	saatTutup(function()
+		a:Disconnect()
+		z:Disconnect()
+		if terakhir ~= awal then aksi(awal) end -- kembali ke nilai awal
+	end)
+end
+
+-- ===== ELEMEN TAMBAHAN =====
+local E = {}
+
+local function isiBaris(b, lebarLabel)
+	local lb = b:FindFirstChildWhichIsA("TextLabel")
+	lb.Size = lebarLabel
+	return lb
+end
+
+function E.Label(hal, teks)
+	urutan += 1
+	local l = buat("TextLabel", {
+		Size = UDim2.new(1, -8, 0, 20), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1, Text = teks, TextColor3 = C.redup, TextSize = 12,
+		Font = FONT_ISI, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = urutan,
+	}, hal)
+	return {Set = function(_, t) l.Text = t end}
+end
+
+function E.Bagian(hal, teks)
+	urutan += 1
+	local f = buat("Frame", {
+		Size = UDim2.new(1, -8, 0, 24), BackgroundTransparency = 1, LayoutOrder = urutan,
+	}, hal)
+	label(f, string.upper(teks), UDim2.new(1, 0, 1, -4), UDim2.fromOffset(2, 0), C.aksen, 12, FONT_JUDUL)
+	buat("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -3), BackgroundColor3 = C.garis}, f)
+end
+
+function E.Kotak(hal, teks, aksi, awal, petunjuk)
+	local kunci = hal.Name .. "/" .. teks
+	local nilai = tostring(ambil(kunci, awal or ""))
+	local b = baris(hal, teks)
+	isiBaris(b, UDim2.new(0.4, 0, 1, 0))
+	local tb = buat("TextBox", {
+		Size = UDim2.new(0.55, -10, 0, 26), Position = UDim2.new(0.45, 0, 0, 7),
+		BackgroundColor3 = C.latar, Text = nilai, PlaceholderText = petunjuk or "ketik...",
+		PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 12, Font = FONT_ISI,
+		ClearTextOnFocus = false, ClipsDescendants = true, TextXAlignment = Enum.TextXAlignment.Left,
+	}, b)
+	sudut(tb, 6)
+	buat("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}, tb)
+	tb.FocusLost:Connect(function()
+		simpan(kunci, tb.Text)
+		aksi(tb.Text)
+	end)
+	if nilai ~= "" then task.spawn(aksi, nilai) end
+	return {Set = function(_, t) tb.Text = tostring(t) end}
+end
+
+function E.Dropdown(hal, teks, daftar, aksi, awal)
+	local multi = type(awal) == "table"
+	local kunci = hal.Name .. "/" .. teks
+	local pilihan = ambil(kunci, awal)
+	if multi then
+		local set = {}
+		if type(pilihan) == "table" then
+			for _, v in ipairs(pilihan) do set[v] = true end
+		end
+		pilihan = set
+	elseif type(pilihan) ~= "string" or not table.find(daftar, pilihan) then
+		pilihan = awal or daftar[1]
 	end
 
-	local function tambahSlider(hal, teks, min, maks, awal, aksi, satuan, daftarItem, idConfig)
-		satuan = satuan or ""
-		local rentang = math.max(maks - min, 1)
-		local b = baris(hal, "", daftarItem)
-		b.Parent.Size = UDim2.new(1, -8, 0, 45)
-		local judul = label(b, teks .. ": " .. awal .. satuan, UDim2.new(1, -24, 0, 18),
-			UDim2.fromOffset(12, 5), C.teks, 13)
-		judul.TextTruncate = Enum.TextTruncate.AtEnd
+	local b = baris(hal, teks)
+	local wadah = b.Parent
+	isiBaris(b, UDim2.new(0.45, 0, 1, 0))
+	local nilaiLb = label(b, "", UDim2.new(0.55, -34, 1, 0), UDim2.new(0.45, 0, 0, 0), C.aksen, 12)
+	nilaiLb.TextXAlignment = Enum.TextXAlignment.Right
+	nilaiLb.TextTruncate = Enum.TextTruncate.AtEnd
+	local panah = label(b, "▾", UDim2.fromOffset(14, 38), UDim2.new(1, -24, 0, 0), C.redup, 16)
 
-		local jalur = buat("Frame", {
-			Size = UDim2.new(1, -24, 0, 6), Position = UDim2.fromOffset(12, 28),
-			BackgroundColor3 = C.garis,
-		}, b)
-		sudut(jalur, 3)
-		jalur:SetAttribute("Tetap", true)
-		local rasioAwal = math.clamp((awal - min) / rentang, 0, 1)
-		local isiJalur = buat("Frame", {
-			Size = UDim2.fromScale(rasioAwal, 1), BackgroundColor3 = C.aksen,
-		}, jalur)
-		sudut(isiJalur, 3)
-		isiJalur:SetAttribute("Tetap", true)
-
-		local terakhir = awal
-		local function setNilai(nilaiBaru, jalankanAksi)
-			local clamped = math.clamp(math.floor(tonumber(nilaiBaru) or awal), min, maks)
-			local r = math.clamp((clamped - min) / rentang, 0, 1)
-			isiJalur.Size = UDim2.fromScale(r, 1)
-			judul.Text = teks .. ": " .. clamped .. satuan
-			terakhir = clamped
-			if jalankanAksi and aksi then aksi(clamped) end
+	local function hasil()
+		if not multi then return pilihan end
+		local n = {}
+		for _, d in ipairs(daftar) do
+			if pilihan[d] then table.insert(n, d) end
 		end
+		return n
+	end
+
+	local tinggiOpsi = math.min(#daftar, 5) * 32 + 6
+	local daftarFrame = buat("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 0, tinggiOpsi), Position = UDim2.fromOffset(0, 46),
+		BackgroundTransparency = 1, Visible = false, ScrollBarThickness = 3,
+		ScrollBarImageColor3 = C.aksen, CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, wadah)
+	buat("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, daftarFrame)
+
+	local tombolOpsi, terbuka = {}, false
+	local function segarkan()
+		nilaiLb.Text = multi and (#hasil() == 0 and "-" or table.concat(hasil(), ", ")) or pilihan
+		for nama, o in pairs(tombolOpsi) do
+			local aktif = multi and pilihan[nama] or (not multi and pilihan == nama)
+			o.BackgroundColor3 = aktif and C.aksen or C.kartu
+			o.Text = (multi and (aktif and "✓  " or "     ") or "") .. nama
+		end
+	end
+	local function atur(buka)
+		terbuka = buka
+		daftarFrame.Visible = buka
+		panah.Text = buka and "▴" or "▾"
+		tween(wadah, {Size = UDim2.new(1, -8, 0, buka and (43 + tinggiOpsi + 4) or 43)})
+	end
+
+	for idx, nama in ipairs(daftar) do
+		local o = buat("TextButton", {
+			Size = UDim2.new(1, -6, 0, 28), LayoutOrder = idx, Text = nama, TextSize = 13,
+			TextColor3 = C.teks, Font = FONT_ISI, AutoButtonColor = false,
+			BackgroundColor3 = C.kartu, TextXAlignment = Enum.TextXAlignment.Left,
+		}, daftarFrame)
+		sudut(o, 6)
+		buat("UIPadding", {PaddingLeft = UDim.new(0, 10)}, o)
+		tombolOpsi[nama] = o
+		o.Activated:Connect(function()
+			if multi then
+				pilihan[nama] = not pilihan[nama] or nil
+			else
+				pilihan = nama
+				atur(false)
+			end
+			simpan(kunci, hasil())
+			segarkan()
+			aksi(hasil())
+		end)
+	end
+	b.Activated:Connect(function() atur(not terbuka) end)
+	segarkan()
+	if simpanan[kunci] ~= nil then task.spawn(aksi, hasil()) end
+end
+
+function E.Keybind(hal, teks, aksi, awal)
+	local kunci = hal.Name .. "/" .. teks
+	local nama = ambil(kunci, awal and awal.Name or "None")
+	local b = baris(hal, teks)
+	isiBaris(b, UDim2.new(1, -100, 1, 0))
+	local chip = label(b, nama, UDim2.fromOffset(72, 24), UDim2.new(1, -84, 0, 8), C.teks, 12, FONT_JUDUL)
+	chip.BackgroundTransparency, chip.BackgroundColor3 = 0, C.latar
+	chip.TextXAlignment, chip.TextScaled = Enum.TextXAlignment.Center, true
+	buat("UITextSizeConstraint", {MaxTextSize = 12, MinTextSize = 7}, chip)
+	sudut(chip, 6)
+
+	local dengar = false
+	b.Activated:Connect(function()
+		dengar = true
+		chip.Text = "..."
+	end)
+	local kon = UIS.InputBegan:Connect(function(i, diproses)
+		if i.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		if dengar then
+			dengar = false
+			nama = (i.KeyCode == Enum.KeyCode.Backspace) and "None" or i.KeyCode.Name
+			chip.Text = nama
+			simpan(kunci, nama)
+		elseif not diproses and nama ~= "None" and i.KeyCode.Name == nama then
+			aksi()
+		end
+	end)
+	saatTutup(function() kon:Disconnect() end)
+end
+
+function E.Warna(hal, teks, aksi, awal)
+	local kunci = hal.Name .. "/" .. teks
+	local h, s, v = (awal or Color3.new(1, 1, 1)):ToHSV()
+	local tersimpan = ambil(kunci, nil)
+	if type(tersimpan) == "table" then
+		h, s, v = tonumber(tersimpan[1]) or h, tonumber(tersimpan[2]) or s, tonumber(tersimpan[3]) or v
+	end
+
+	local b = baris(hal, teks)
+	local wadah = b.Parent
+	isiBaris(b, UDim2.new(1, -70, 1, 0))
+	local swatch = buat("Frame", {
+		Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -52, 0, 9),
+		BackgroundColor3 = Color3.fromHSV(h, s, v),
+	}, b)
+	swatch:SetAttribute("Tetap", true)
+	sudut(swatch, 6)
+	local panel = buat("Frame", {
+		Size = UDim2.new(1, 0, 0, 96), Position = UDim2.fromOffset(0, 48),
+		BackgroundTransparency = 1, Visible = false,
+	}, wadah)
+
+	local gS, gV
+	local function perbarui()
+		swatch.BackgroundColor3 = Color3.fromHSV(h, s, v)
+		gS.Color = ColorSequence.new(Color3.fromHSV(h, 0, v), Color3.fromHSV(h, 1, v))
+		gV.Color = ColorSequence.new(Color3.new(0, 0, 0), Color3.fromHSV(h, s, 1))
+	end
+	local function selesai() simpan(kunci, {h, s, v}) end
+
+	local function bar(y, nilai, ubah)
+		local f = buat("TextButton", {
+			Size = UDim2.new(1, -6, 0, 18), Position = UDim2.fromOffset(0, y), Text = "",
+			AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1),
+		}, panel)
+		f:SetAttribute("Tetap", true)
+		sudut(f, 9)
+		local g = buat("UIGradient", {}, f)
+		local gagang = buat("Frame", {
+			Size = UDim2.fromOffset(6, 24), AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(nilai, 0, 0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1),
+		}, f)
+		gagang:SetAttribute("Tetap", true)
+		sudut(gagang, 3)
+		buat("UIStroke", {Color = Color3.new(0, 0, 0), Thickness = 1}, gagang)
 
 		local aktif
-		local function atur(x)
-			local r = math.clamp((x - jalur.AbsolutePosition.X) / math.max(jalur.AbsoluteSize.X, 1), 0, 1)
-			local nilai = math.floor(min + (maks - min) * r + 0.5)
-			isiJalur.Size = UDim2.fromScale(r, 1)
-			judul.Text = teks .. ": " .. nilai .. satuan
-			return nilai
+		local function geser(x)
+			local r = math.clamp((x - f.AbsolutePosition.X) / f.AbsoluteSize.X, 0, 1)
+			gagang.Position = UDim2.new(r, 0, 0.5, 0)
+			ubah(r)
 		end
-
-		b.InputBegan:Connect(function(i)
+		f.InputBegan:Connect(function(i)
 			if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
 				aktif, hal.ScrollingEnabled = i, false
-				terakhir = atur(i.Position.X)
-				if aksi then aksi(terakhir) end
+				geser(i.Position.X)
 			end
 		end)
-		local a = UIS.InputChanged:Connect(function(i)
+		local k1 = UIS.InputChanged:Connect(function(i)
 			if aktif and (i == aktif or i.UserInputType == Enum.UserInputType.MouseMovement) then
-				terakhir = atur(i.Position.X)
-				if aksi then aksi(terakhir) end
+				geser(i.Position.X)
 			end
 		end)
-		local z = UIS.InputEnded:Connect(function(i)
+		local k2 = UIS.InputEnded:Connect(function(i)
 			if aktif and (i == aktif or i.UserInputType == Enum.UserInputType.MouseButton1) then
 				aktif, hal.ScrollingEnabled = nil, true
-				if aksi then aksi(terakhir) end
-				jadwalkanAutoSave()
+				selesai()
 			end
 		end)
 		saatTutup(function()
-			a:Disconnect()
-			z:Disconnect()
-			if terakhir ~= awal and aksi then aksi(awal) end
+			k1:Disconnect()
+			k2:Disconnect()
 		end)
-
-		if idConfig then
-			configHandlers[idConfig] = {
-				get = function() return terakhir end,
-				set = function(v) setNilai(v, true) end,
-			}
-		end
+		return g
 	end
 
-	local function tambahLabel(hal, teks, daftarItem)
-		urutan += 1
-		local wadah = buat("Frame", {
-			Size = UDim2.new(1, -8, 0, 28), BackgroundColor3 = C.kartu, LayoutOrder = urutan,
-		}, hal)
-		sudut(wadah, 7)
-		buat("UIStroke", {Color = C.garis}, wadah)
-		local lbl = label(wadah, teks, UDim2.new(1, -16, 1, 0), UDim2.fromOffset(8, 0), C.redup, 12)
-		lbl.TextWrapped = true
-		if daftarItem then
-			table.insert(daftarItem, {objek = wadah, kunci = teks})
-		end
-		return {
-			Set = function(_, teksBaru)
-				lbl.Text = tostring(teksBaru)
-			end,
-			Label = lbl,
-		}
+	local pelangi = {}
+	for i = 0, 6 do
+		table.insert(pelangi, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6, 1, 1)))
 	end
+	bar(6, h, function(r) h = r; perbarui(); aksi(Color3.fromHSV(h, s, v)) end).Color = ColorSequence.new(pelangi)
+	gS = bar(38, s, function(r) s = r; perbarui(); aksi(Color3.fromHSV(h, s, v)) end)
+	gV = bar(70, v, function(r) v = r; perbarui(); aksi(Color3.fromHSV(h, s, v)) end)
+	perbarui()
 
-	local function tambahGaris(hal, judulTeks, daftarItem)
-		urutan += 1
-		local wadah = buat("Frame", {
-			Size = UDim2.new(1, -8, 0, 20), BackgroundTransparency = 1, LayoutOrder = urutan,
-		}, hal)
-		if judulTeks and judulTeks ~= "" then
-			local lbl = label(wadah, judulTeks:upper(), UDim2.new(1, -8, 1, 0), UDim2.fromOffset(4, 0), C.aksen, 11, FONT_JUDUL)
-			buat("Frame", {
-				Size = UDim2.new(1, -8, 0, 1), Position = UDim2.new(0, 4, 1, -2),
-				BackgroundColor3 = C.garis,
-			}, wadah)
-			if daftarItem then
-				table.insert(daftarItem, {objek = wadah, kunci = judulTeks})
+	local terbuka = false
+	b.Activated:Connect(function()
+		terbuka = not terbuka
+		panel.Visible = terbuka
+		tween(wadah, {Size = UDim2.new(1, -8, 0, terbuka and 148 or 43)})
+	end)
+	if simpanan[kunci] ~= nil then task.spawn(aksi, Color3.fromHSV(h, s, v)) end
+end
+
+-- ===== TRANSPARANSI SELURUH PANEL =====
+-- ===== TEMA GAMBAR =====
+-- Tiap tema punya 3 warna: atas, tengah, bawah (bebas ditambah)
+local rgb = Color3.fromRGB
+local TEMA = {
+	{nama = "Aurora", rgb(16, 185, 129), rgb(37, 99, 235), rgb(124, 58, 237)},
+	{nama = "Senja", rgb(249, 115, 22), rgb(219, 39, 119), rgb(91, 33, 182)},
+	{nama = "Lautan", rgb(34, 211, 238), rgb(29, 78, 216), rgb(15, 23, 72)},
+	{nama = "Neon", rgb(236, 72, 153), rgb(139, 92, 246), rgb(6, 182, 212)},
+	{nama = "Lava", rgb(250, 176, 20), rgb(220, 38, 38), rgb(60, 7, 10)},
+	{nama = "Galaksi", rgb(12, 10, 40), rgb(109, 40, 217), rgb(219, 39, 119)},
+}
+
+local latarGambar = buat("ImageLabel", {
+	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
+	ScaleType = Enum.ScaleType.Crop, ImageColor3 = Color3.fromRGB(170, 170, 170),
+	Visible = false,
+}, muka)
+sudut(latarGambar, 12)
+
+-- Latar gradasi hitam ke putih, dipakai saat kotak ID kosong
+local latarGradasi = buat("Frame", {
+	Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
+	ZIndex = 0, Visible = false,
+}, muka)
+sudut(latarGradasi, 12)
+local warnaLatar = buat("UIGradient", {Rotation = 90}, latarGradasi)
+
+local nilaiAsli = setmetatable({}, {__mode = "k"})
+local adalahKartu = setmetatable({}, {__mode = "k"})
+local pudar = 0
+
+local function terapkanTampilan()
+	latarGambar.ImageTransparency = pudar
+	for _, o in ipairs(root:GetDescendants()) do
+		if o:IsA("GuiObject") and not o:GetAttribute("Tetap") then
+			if nilaiAsli[o] == nil then
+				nilaiAsli[o] = o.BackgroundTransparency
+				adalahKartu[o] = o.BackgroundColor3 == C.kartu
 			end
-			return lbl
-		else
-			buat("Frame", {
-				Size = UDim2.new(1, -8, 0, 1), Position = UDim2.new(0, 4, 0.5, 0),
-				BackgroundColor3 = C.garis,
-			}, wadah)
-		end
-	end
-
-	local function tambahInput(hal, teks, placeholder, aksi, resetSaatFocusLost, daftarItem, idConfig)
-		local wadah, b = buatWadah(hal, 56, teks .. " " .. (placeholder or ""), daftarItem)
-		wadah.Size = UDim2.new(1, -8, 0, 59)
-		label(b, teks, UDim2.new(1, -24, 0, 18), UDim2.fromOffset(12, 4), C.teks, 12, FONT_JUDUL)
-
-		local kotakBg = buat("Frame", {
-			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.fromOffset(12, 24),
-			BackgroundColor3 = C.latar,
-		}, b)
-		kotakBg:SetAttribute("Tetap", true)
-		sudut(kotakBg, 6)
-		buat("UIStroke", {Color = C.garis}, kotakBg)
-
-		local kotak = buat("TextBox", {
-			Size = UDim2.new(1, -12, 1, 0), Position = UDim2.fromOffset(6, 0),
-			BackgroundTransparency = 1, Text = "",
-			PlaceholderText = placeholder or "Ketik di sini...",
-			PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 12,
-			Font = FONT_ISI, ClearTextOnFocus = false,
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}, kotakBg)
-
-		kotak.FocusLost:Connect(function(enterDitekan)
-			if sudahBersih then return end
-			local nilai = kotak.Text
-			if aksi then aksi(nilai, enterDitekan) end
-			if not resetSaatFocusLost then
-				jadwalkanAutoSave()
-			else
-				kotak.Text = ""
+			local asli = nilaiAsli[o]
+			-- saat ada gambar, kartu dibuat tembus pandang
+			if (latarGambar.Visible or latarGradasi.Visible) and adalahKartu[o] then asli = math.max(asli, 0.35) end
+			local k = (o.BackgroundColor3 == C.tepi) and math.min(1, pudar * 3) or pudar
+			o.BackgroundTransparency = asli + (1 - asli) * k
+			if o:IsA("TextLabel") or o:IsA("TextButton") then
+				o.TextStrokeTransparency = (latarGambar.Visible or latarGradasi.Visible or pudar > 0) and 0.45 or 1
 			end
-		end)
-
-		if idConfig then
-			configHandlers[idConfig] = {
-				get = function() return kotak.Text end,
-				set = function(v)
-					kotak.Text = tostring(v or "")
-					if aksi then aksi(kotak.Text, false) end
-				end,
-			}
-		end
-		return kotak
-	end
-
-	local function tambahDropdown(hal, teks, daftarOpsi, awal, aksi, daftarItem, idConfig)
-		daftarOpsi = daftarOpsi or {}
-		local terpilih = awal or daftarOpsi[1] or "-"
-		local terbuka = false
-
-		urutan += 1
-		local wadah = buat("Frame", {
-			Size = UDim2.new(1, -8, 0, 43), BackgroundTransparency = 1, LayoutOrder = urutan,
-		}, hal)
-
-		local b = buat("TextButton", {
-			Text = "", Size = UDim2.new(1, 0, 0, 40),
-			BackgroundColor3 = C.kartu, AutoButtonColor = false, ZIndex = 2,
-		}, wadah)
-		sudut(b, 8)
-		buat("UIStroke", {Color = C.garis}, b)
-
-		label(b, teks, UDim2.new(0.52, -12, 1, 0), UDim2.fromOffset(12, 0), C.teks, 13, FONT_JUDUL)
-		local lblNilai = label(b, tostring(terpilih), UDim2.new(0.44, -18, 1, 0), UDim2.new(0.52, 0, 0, 0), C.aksen, 12)
-		lblNilai.TextXAlignment = Enum.TextXAlignment.Right
-		lblNilai.TextTruncate = Enum.TextTruncate.AtEnd
-		local panah = label(b, "▾", UDim2.fromOffset(16, 40), UDim2.new(1, -22, 0, 0), C.redup, 14)
-
-		local daftarMenu = buat("Frame", {
-			Size = UDim2.new(1, 0, 0, 0), Position = UDim2.fromOffset(0, 44),
-			BackgroundColor3 = C.latar, Visible = false, ClipsDescendants = true, ZIndex = 5,
-		}, wadah)
-		sudut(daftarMenu, 8)
-		buat("UIStroke", {Color = C.aksen}, daftarMenu)
-
-		buat("UIListLayout", {
-			Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
-		}, daftarMenu)
-		buat("UIPadding", {
-			PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
-			PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6),
-		}, daftarMenu)
-
-		local function pilihOpsi(opsiBaru, senyap)
-			terpilih = opsiBaru
-			lblNilai.Text = tostring(terpilih)
-			terbuka = false
-			panah.Text = "▾"
-			daftarMenu.Visible = false
-			wadah.Size = UDim2.new(1, -8, 0, 43)
-			if aksi and not senyap then
-				aksi(terpilih)
-			end
-		end
-
-		local function bangunOpsi()
-			for _, child in ipairs(daftarMenu:GetChildren()) do
-				if child:IsA("TextButton") then child:Destroy() end
-			end
-			for idx, opsiItem in ipairs(daftarOpsi) do
-				local itemBtn = buat("TextButton", {
-					Text = tostring(opsiItem), Size = UDim2.new(1, 0, 0, 28),
-					LayoutOrder = idx, BackgroundColor3 = C.kartu,
-					TextColor3 = opsiItem == terpilih and C.aksen or C.teks,
-					TextSize = 12, Font = FONT_ISI, AutoButtonColor = false, ZIndex = 6,
-				}, daftarMenu)
-				sudut(itemBtn, 6)
-				itemBtn.Activated:Connect(function()
-					pilihOpsi(opsiItem, false)
-					notif(teks .. ": " .. tostring(opsiItem))
-					jadwalkanAutoSave()
-				end)
-			end
-		end
-
-		bangunOpsi()
-
-		b.Activated:Connect(function()
-			if sudahBersih then return end
-			terbuka = not terbuka
-			panah.Text = terbuka and "▴" or "▾"
-			if terbuka then
-				bangunOpsi()
-				daftarMenu.Visible = true
-				local tinggiMenu = math.min(#daftarOpsi * 32 + 12, 160)
-				daftarMenu.Size = UDim2.new(1, 0, 0, tinggiMenu)
-				wadah.Size = UDim2.new(1, -8, 0, 44 + tinggiMenu + 4)
-			else
-				daftarMenu.Visible = false
-				wadah.Size = UDim2.new(1, -8, 0, 43)
-			end
-		end)
-
-		if daftarItem then
-			table.insert(daftarItem, {objek = wadah, kunci = teks .. " " .. tostring(terpilih)})
-		end
-
-		if idConfig then
-			configHandlers[idConfig] = {
-				get = function() return terpilih end,
-				set = function(v)
-					if v ~= nil then pilihOpsi(v, true) end
-				end,
-			}
-		end
-
-		return {
-			SetOpsi = function(_, opsiBaru, awalBaru)
-				daftarOpsi = opsiBaru or {}
-				if awalBaru ~= nil then
-					terpilih = awalBaru
-					lblNilai.Text = tostring(terpilih)
-				end
-				bangunOpsi()
-			end,
-			Ambil = function() return terpilih end,
-		}
-	end
-
-	local function tambahKeybind(hal, teks, defaultKey, aksi, daftarItem, idConfig)
-		local b = baris(hal, teks, daftarItem)
-		local kunciAktif = typeof(defaultKey) == "EnumItem" and defaultKey or nil
-		local menungguInput = false
-
-		local chip = buat("TextButton", {
-			Text = kunciAktif and kunciAktif.Name or "None",
-			Size = UDim2.fromOffset(66, 24), Position = UDim2.new(1, -76, 0, 8),
-			BackgroundColor3 = C.latar, TextColor3 = C.aksen, TextSize = 11,
-			Font = FONT_JUDUL, AutoButtonColor = false,
-		}, b)
-		sudut(chip, 6)
-		buat("UIStroke", {Color = C.garis}, chip)
-
-		local function setKunci(keyCodeBaru)
-			kunciAktif = keyCodeBaru
-			menungguInput = false
-			chip.Text = kunciAktif and kunciAktif.Name or "None"
-			chip.TextColor3 = C.aksen
-		end
-
-		chip.Activated:Connect(function()
-			if sudahBersih then return end
-			menungguInput = true
-			chip.Text = "..."
-			chip.TextColor3 = C.teks
-		end)
-
-		b.Activated:Connect(function()
-			if sudahBersih or menungguInput then return end
-			b.Position = UDim2.new()
-			if aksi then aksi(kunciAktif) end
-		end)
-
-		local connKey = UIS.InputBegan:Connect(function(input, diproses)
-			if sudahBersih then return end
-			if menungguInput then
-				if input.UserInputType == Enum.UserInputType.Keyboard then
-					if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Backspace then
-						setKunci(nil)
-						jadwalkanAutoSave()
-					else
-						setKunci(input.KeyCode)
-						notif(teks .. " -> " .. input.KeyCode.Name)
-						jadwalkanAutoSave()
-					end
-				end
-				return
-			end
-			if not diproses and kunciAktif and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == kunciAktif then
-				if aksi then aksi(kunciAktif) end
-			end
-		end)
-
-		saatTutup(function()
-			connKey:Disconnect()
-		end)
-
-		if idConfig then
-			configHandlers[idConfig] = {
-				get = function() return kunciAktif and kunciAktif.Name or nil end,
-				set = function(namaKey)
-					if type(namaKey) == "string" and Enum.KeyCode[namaKey] then
-						setKunci(Enum.KeyCode[namaKey])
-					elseif namaKey == nil then
-						setKunci(nil)
-					end
-				end,
-			}
 		end
 	end
+end
 
-	-- Footer status & profil pemain
-	local status = label(badan, "RightShift: sembunyikan panel", UDim2.new(1, -24, 0, 24),
-		UDim2.new(0, 12, 1, -84), C.redup, 11)
-
-	local pemain = Players.LocalPlayer
-	local profil = buat("Frame", {
-		Size = UDim2.new(1, -24, 0, 48), Position = UDim2.new(0, 12, 1, -58),
-		BackgroundColor3 = C.kartu,
-	}, badan)
-	sudut(profil, 10)
-	buat("UIStroke", {Color = C.garis}, profil)
-	local foto = buat("ImageLabel", {
-		Size = UDim2.fromOffset(36, 36), Position = UDim2.fromOffset(6, 6),
-		BackgroundColor3 = C.latar,
-		Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(pemain.UserId),
-	}, profil)
-	sudut(foto, 18)
-	buat("UIStroke", {Color = C.aksen, Thickness = 1.5}, foto)
-	local titik = buat("Frame", {
-		Size = UDim2.fromOffset(10, 10), Position = UDim2.fromOffset(32, 32),
-		BackgroundColor3 = Color3.fromRGB(70, 210, 120), ZIndex = 2,
-	}, profil)
-	sudut(titik, 5)
-	local nama = label(profil, pemain.DisplayName, UDim2.new(1, -60, 0, 18),
-		UDim2.fromOffset(52, 7), C.teks, 13, FONT_JUDUL)
-	local akun = label(profil, "@" .. pemain.Name, UDim2.new(1, -60, 0, 14),
-		UDim2.fromOffset(52, 26), C.redup, 11)
-	nama.TextTruncate = Enum.TextTruncate.AtEnd
-	akun.TextTruncate = Enum.TextTruncate.AtEnd
-
-	-- Fungsi pembatas posisi agar tidak keluar layar
-	local function clampPosisi(posBaru, lebarObj, tinggiObj, skalaObj)
-		local vp = workspace.CurrentCamera.ViewportSize
-		local s = skalaObj or 1
-		local wScaled = lebarObj * s
-		local hScaled = tinggiObj * s
-		local xAbs = posBaru.X.Scale * vp.X + posBaru.X.Offset
-		local yAbs = posBaru.Y.Scale * vp.Y + posBaru.Y.Offset
-		local minX = -wScaled * 0.75
-		local maxX = vp.X - wScaled * 0.25
-		local minY = 0
-		local maxY = vp.Y - hScaled * 0.25
-		local clampedX = math.clamp(xAbs, math.min(minX, maxX), math.max(minX, maxX))
-		local clampedY = math.clamp(yAbs, math.min(minY, maxY), math.max(minY, maxY))
-		return UDim2.fromOffset(math.floor(clampedX + 0.5), math.floor(clampedY + 0.5))
+-- ID decal dan ID gambar berbeda: kalau decal, ambil tekstur aslinya
+local function gambarDariId(id)
+	local alamat = ("rbxassetid://%.0f"):format(id)
+	local ok, objek = pcall(function() return game:GetObjects(alamat) end)
+	if ok and objek[1] and objek[1]:IsA("Decal") then
+		alamat = objek[1].Texture
 	end
+	local berhasil = false
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync({alamat}, function(_, status)
+			berhasil = status == Enum.AssetFetchStatus.Success
+		end)
+	end)
+	return berhasil and alamat or nil
+end
 
-	-- Drag, keybind RightShift, minimize, close
-	local geser, mulai, posAwal
-	header.InputBegan:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			geser, mulai, posAwal = i, i.Position, root.Position
-			i.Changed:Connect(function()
-				if i.UserInputState == Enum.UserInputState.End then geser = nil end
+local function pasangGambar(sumber)
+	local hasil
+	if type(sumber) == "number" then
+		hasil = gambarDariId(sumber)
+		if not hasil then
+			notif("ID ini tidak bisa dimuat")
+			return false
+		end
+	elseif type(sumber) == "string" then
+		local ambil = getcustomasset or getsynasset
+		local ok, aset = pcall(function()
+			assert(ambil and isfile and isfile(sumber))
+			return ambil(sumber)
+		end)
+		if not ok then
+			notif("File " .. sumber .. " tidak bisa dimuat")
+			return false
+		end
+		hasil = aset
+	end
+	latarGradasi.Visible = false
+	latarGambar.Image = hasil or ""
+	latarGambar.Visible = hasil ~= nil
+	terapkanTampilan()
+	return true
+end
+
+local function pasangGradasi(tema)
+	if tema then
+		warnaLatar.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tema[1]),
+			ColorSequenceKeypoint.new(0.5, tema[2]),
+			ColorSequenceKeypoint.new(1, tema[3]),
+		})
+	else
+		warnaLatar.Color = ColorSequence.new(Color3.new(0, 0, 0), Color3.new(1, 1, 1))
+	end
+	latarGambar.Visible = false
+	latarGradasi.Visible = true
+	terapkanTampilan()
+end
+
+local nomor = 0
+tambahTombol(setelan, "Ganti tema warna", function()
+	nomor = nomor % #TEMA + 1
+	pasangGradasi(TEMA[nomor])
+	simpan("_sys/tema", {t = "g", n = nomor})
+	notif("Tema: " .. TEMA[nomor].nama)
+end)
+
+-- Tempel ID gambar langsung dari panel
+local barisId = baris(setelan, "")
+local kotak = buat("TextBox", {
+	Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0),
+	BackgroundTransparency = 1, Text = "", PlaceholderText = "Tempel ID gambar di sini",
+	PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 13,
+	Font = FONT_ISI, ClearTextOnFocus = false,
+	TextXAlignment = Enum.TextXAlignment.Left,
+}, barisId)
+kotak.FocusLost:Connect(function()
+	if kotak.Text:match("^%s*$") then
+		pasangGradasi()
+		simpan("_sys/tema", {t = "h"})
+		return
+	end
+	local id = tonumber(kotak.Text:match("%d+"))
+	if id and pasangGambar(id) then simpan("_sys/tema", {t = "i", id = id}) end
+end)
+
+tambahSlider(setelan, "Transparansi", 0, 100, 0, function(v)
+	pudar = v / 100
+	terapkanTampilan()
+end, "%")
+
+-- ===== PEGANGAN UKURAN (pojok kanan bawah, mouse + sentuh) =====
+local pegang = buat("TextButton", {
+	Text = "◢", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -34, 1, -34),
+	BackgroundTransparency = 1, TextColor3 = C.aksen, TextSize = 16,
+	Font = FONT_JUDUL, TextXAlignment = Enum.TextXAlignment.Right,
+	TextYAlignment = Enum.TextYAlignment.Bottom, ZIndex = 10, AutoButtonColor = false,
+}, muka)
+buat("UIPadding", {PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 3)}, pegang)
+
+local skalaDasar = skalaAsli
+resetSkala = function()
+	ukuran = skalaDasar
+	tween(skala, {Scale = ukuran})
+end
+
+-- Lebar dan tinggi bebas. Teks baru membesar kalau panel dilebarkan DAN ditinggikan.
+local tarik, titikAwal, lebarAwal, tinggiAwal
+pegang.InputBegan:Connect(function(i)
+	if kecil then return end
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		local f = skala.Scale / skalaDasar
+		tarik, titikAwal, lebarAwal, tinggiAwal = i, i.Position, lebar * f, tinggi * f
+	end
+end)
+local r1 = UIS.InputChanged:Connect(function(i)
+	if tarik and (i == tarik or (tarik.UserInputType == Enum.UserInputType.MouseButton1
+		and i.UserInputType == Enum.UserInputType.MouseMovement)) then
+		local d = (i.Position - titikAwal) / skalaDasar
+		local w, h = lebarAwal + d.X, tinggiAwal + d.Y
+		local f = math.clamp(math.min(w / L, math.max(h / T, 1)), 0.85, 1.4)
+		ukuran = skalaDasar * f
+		skala.Scale = ukuran
+		lebar = math.clamp(w / f, 200, 520)
+		tinggi = math.clamp(h / f, 240, 640)
+		root.Size = UDim2.fromOffset(lebar, tinggi)
+	end
+end)
+local r2 = UIS.InputEnded:Connect(function(i)
+	if not (tarik and (i == tarik or i.UserInputType == Enum.UserInputType.MouseButton1)) then return end
+	tarik = nil
+	-- kalau tingginya sudah dekat dengan isi tab, pas-kan otomatis
+	for _, hal in ipairs(badan:GetChildren()) do
+		if hal:IsA("ScrollingFrame") and hal.Visible then
+			local isi = hal:FindFirstChildOfClass("UIListLayout").AbsoluteContentSize.Y / skala.Scale
+			local pas = math.clamp(math.ceil(isi) + 192, 240, 640)
+			if math.abs(tinggi - pas) < 30 then
+				tinggi = pas
+				tween(root, {Size = UDim2.fromOffset(lebar, tinggi)})
+			end
+		end
+	end
+	simpan("_sys/ukuran", {w = lebar, h = tinggi, f = ukuran / skalaDasar})
+end)
+btnMin.Activated:Connect(function()
+	task.defer(function() pegang.Visible = not kecil end) -- tunggu status minimize berubah
+end)
+saatTutup(function()
+	r1:Disconnect()
+	r2:Disconnect()
+end)
+
+-- Pulihkan tema terakhir
+local temaSimpan = ambil("_sys/tema", nil)
+pasangGradasi()
+if type(temaSimpan) == "table" then
+	if temaSimpan.t == "g" and TEMA[temaSimpan.n] then
+		nomor = temaSimpan.n
+		pasangGradasi(TEMA[nomor])
+	elseif temaSimpan.t == "i" and tonumber(temaSimpan.id) then
+		kotak.Text = tostring(temaSimpan.id)
+		task.spawn(pasangGambar, tonumber(temaSimpan.id))
+	end
+end
+
+-- ===== FONT TAHOMA =====
+-- Taruh tahoma.ttf (dan tahomabd.ttf untuk tebal) di folder workspace executor
+local ambilAset = getcustomasset or getsynasset
+local ok, keluarga = pcall(function()
+	assert(ambilAset and isfile and writefile and isfile("tahoma.ttf"))
+	local biasa = ambilAset("tahoma.ttf")
+	local tebal = isfile("tahomabd.ttf") and ambilAset("tahomabd.ttf") or biasa
+	writefile("tahoma_font.json", game:GetService("HttpService"):JSONEncode({
+		name = "Tahoma",
+		faces = {
+			{name = "Regular", weight = 400, style = "normal", assetId = biasa},
+			{name = "Bold", weight = 700, style = "normal", assetId = tebal},
+		},
+	}))
+	return ambilAset("tahoma_font.json")
+end)
+
+if ok then
+	local function pakaiTahoma(o)
+		if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+			pcall(function()
+				o.FontFace = Font.new(keluarga, o.FontFace.Weight)
 			end)
 		end
-	end)
-	local k1 = UIS.InputChanged:Connect(function(i)
-		if geser and (i == geser or (geser.UserInputType == Enum.UserInputType.MouseButton1
-			and i.UserInputType == Enum.UserInputType.MouseMovement)) then
-			local d = i.Position - mulai
-			local target = UDim2.new(posAwal.X.Scale, posAwal.X.Offset + d.X,
-				posAwal.Y.Scale, posAwal.Y.Offset + d.Y)
-			root.Position = clampPosisi(target, lebar, kecil and TH or tinggi, skala.Scale)
-		end
-	end)
-	local k1End = UIS.InputEnded:Connect(function(i)
-		if geser and (i == geser or i.UserInputType == Enum.UserInputType.MouseButton1) then
-			geser = nil
-			jadwalkanAutoSave()
-		end
-	end)
-	local k2 = UIS.InputBegan:Connect(function(i, diproses)
-		if not diproses and i.KeyCode == Enum.KeyCode.RightShift then
-			root.Visible = not root.Visible
-		end
-	end)
-	saatTutup(function()
-		k1:Disconnect()
-		k1End:Disconnect()
-		k2:Disconnect()
-	end)
-
-	local kecil = false
-	btnMin.Activated:Connect(function()
-		kecil = not kecil
-		btnMin.Text = kecil and "+" or "—"
-		tween(root, {Size = UDim2.fromOffset(lebar, kecil and TH or tinggi)})
-	end)
-	btnTutup.Activated:Connect(function()
-		bersihkan()
-		local sk = root:FindFirstChildOfClass("UIScale")
-		local t = TweenService:Create(sk, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = 0})
-		t.Completed:Connect(function() gui:Destroy() end)
-		t:Play()
-	end)
-
-	-- ===== TEMA & TRANSPARANSI =====
-	local rgb = Color3.fromRGB
-	local TEMA = {
-		{nama = "Aurora", rgb(16, 185, 129), rgb(37, 99, 235), rgb(124, 58, 237)},
-		{nama = "Senja", rgb(249, 115, 22), rgb(219, 39, 119), rgb(91, 33, 182)},
-		{nama = "Lautan", rgb(34, 211, 238), rgb(29, 78, 216), rgb(15, 23, 72)},
-		{nama = "Neon", rgb(236, 72, 153), rgb(139, 92, 246), rgb(6, 182, 212)},
-		{nama = "Lava", rgb(250, 176, 20), rgb(220, 38, 38), rgb(60, 7, 10)},
-		{nama = "Galaksi", rgb(12, 10, 40), rgb(109, 40, 217), rgb(219, 39, 119)},
-	}
-
-	local latarGambar = buat("ImageLabel", {
-		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
-		ScaleType = Enum.ScaleType.Crop, ImageColor3 = Color3.fromRGB(170, 170, 170),
-		Visible = false,
-	}, muka)
-	sudut(latarGambar, 12)
-
-	local latarGradasi = buat("Frame", {
-		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1),
-		ZIndex = 0, Visible = false,
-	}, muka)
-	sudut(latarGradasi, 12)
-	local warnaLatar = buat("UIGradient", {Rotation = 90}, latarGradasi)
-
-	local nilaiAsli = setmetatable({}, {__mode = "k"})
-	local adalahKartu = setmetatable({}, {__mode = "k"})
-	local pudar = 0
-	local nomorTema = 0
-
-	terapkanTampilan = function()
-		latarGambar.ImageTransparency = pudar
-		local pakaiGambar = latarGambar.Visible
-		for _, o in ipairs(root:GetDescendants()) do
-			if o:IsA("GuiObject") and not o:GetAttribute("Tetap") then
-				if nilaiAsli[o] == nil then
-					nilaiAsli[o] = o.BackgroundTransparency
-					adalahKartu[o] = o.BackgroundColor3 == C.kartu
-				end
-				local asli = nilaiAsli[o]
-				if (pakaiGambar or latarGradasi.Visible) and adalahKartu[o] then asli = math.max(asli, 0.35) end
-				local k = (o.BackgroundColor3 == C.tepi) and math.min(1, pudar * 3) or pudar
-				o.BackgroundTransparency = asli + (1 - asli) * k
-				if o:IsA("TextLabel") or o:IsA("TextButton") then
-					o.TextStrokeTransparency = (pakaiGambar or pudar > 0.25) and 0.65 or 1
-				end
-			end
-		end
 	end
+	for _, o in ipairs(gui:GetDescendants()) do pakaiTahoma(o) end
+	gui.DescendantAdded:Connect(pakaiTahoma) -- untuk notifikasi baru
+end
 
-	local function gambarDariId(id)
-		local alamat = ("rbxassetid://%.0f"):format(id)
-		local ok, objek = pcall(function() return game:GetObjects(alamat) end)
-		if ok and objek[1] and objek[1]:IsA("Decal") then
-			alamat = objek[1].Texture
-		end
-		local berhasil = false
-		pcall(function()
-			game:GetService("ContentProvider"):PreloadAsync({alamat}, function(_, status)
-				berhasil = status == Enum.AssetFetchStatus.Success
-			end)
-		end)
-		return berhasil and alamat or nil
-	end
+-- ===== API LIBRARY =====
+local Window, jumlahTab = {}, 0
 
-	local function pasangGambar(sumber)
-		local hasil
-		if type(sumber) == "number" then
-			hasil = gambarDariId(sumber)
-			if not hasil then
-				notif("ID ini tidak bisa dimuat")
-				return false
-			end
-		elseif type(sumber) == "string" then
-			local ambil = getcustomasset or getsynasset
-			local ok, aset = pcall(function()
-				assert(ambil and isfile and isfile(sumber))
-				return ambil(sumber)
-			end)
-			if not ok then
-				notif("File " .. sumber .. " tidak bisa dimuat")
-				return false
-			end
-			hasil = aset
-		end
-		latarGradasi.Visible = false
-		latarGambar.Image = hasil or ""
-		latarGambar.Visible = hasil ~= nil
+-- Elemen yang dibuat setelah panel jadi ikut menerima tema dan transparansi
+local jadwal = false
+local function jadwalTerapkan()
+	if jadwal then return end
+	jadwal = true
+	task.defer(function()
+		jadwal = false
 		terapkanTampilan()
-		return true
-	end
-
-	local function pasangGradasi(tema)
-		if tema then
-			warnaLatar.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, tema[1]),
-				ColorSequenceKeypoint.new(0.5, tema[2]),
-				ColorSequenceKeypoint.new(1, tema[3]),
-			})
-		else
-			warnaLatar.Color = ColorSequence.new(Color3.new(0, 0, 0), Color3.new(1, 1, 1))
-		end
-		latarGambar.Visible = false
-		latarGradasi.Visible = true
-		terapkanTampilan()
-	end
-
-	-- Tab bawaan Pengaturan
-	local setelan, _, _, itemSetelan = buatTab("Pengaturan", 100)
-
-	tambahSaklar(setelan, "Notifikasi", function(on) notifAktif = on end, true, itemSetelan)
-	tambahSaklar(setelan, "Auto Save", function(on)
-		autoSaveAktif = on
-		if on then simpanConfig() end
-	end, autoSaveAktif, itemSetelan, nil, true)
-
-	tambahTombol(setelan, "Ganti tema warna", function()
-		nomorTema = nomorTema % #TEMA + 1
-		pasangGradasi(TEMA[nomorTema])
-		notif("Tema: " .. TEMA[nomorTema].nama)
-		jadwalkanAutoSave()
-	end, itemSetelan)
-
-	configHandlers["_tema"] = {
-		get = function() return nomorTema end,
-		set = function(idx)
-			local n = tonumber(idx)
-			if n and TEMA[n] then
-				nomorTema = n
-				pasangGradasi(TEMA[nomorTema])
-			end
-		end,
-	}
-
-	local barisId = baris(setelan, "", itemSetelan)
-	local kotak = buat("TextBox", {
-		Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0),
-		BackgroundTransparency = 1, Text = "", PlaceholderText = "Tempel ID gambar di sini",
-		PlaceholderColor3 = C.redup, TextColor3 = C.teks, TextSize = 13,
-		Font = FONT_ISI, ClearTextOnFocus = false,
-		TextXAlignment = Enum.TextXAlignment.Left,
-	}, barisId)
-	kotak.FocusLost:Connect(function()
-		if kotak.Text:match("^%s*$") then
-			pasangGradasi(nomorTema > 0 and TEMA[nomorTema] or nil)
-			jadwalkanAutoSave()
-			return
-		end
-		local id = tonumber(kotak.Text:match("%d+"))
-		if id and pasangGambar(id) then
-			jadwalkanAutoSave()
-		end
 	end)
+end
 
-	configHandlers["_gambar_id"] = {
-		get = function() return kotak.Text end,
-		set = function(v)
-			kotak.Text = tostring(v or "")
-			if kotak.Text:match("^%s*$") then
-				pasangGradasi(nomorTema > 0 and TEMA[nomorTema] or nil)
-			else
-				local id = tonumber(kotak.Text:match("%d+"))
-				if id then pasangGambar(id) end
-			end
-		end,
-	}
-
-	tambahSlider(setelan, "Transparansi", 0, 100, 0, function(v)
-		pudar = v / 100
-		terapkanTampilan()
-	end, "%", itemSetelan, "_transparansi")
-
-	tambahTombol(setelan, "Simpan config", function()
-		if simpanConfig() then
-			notif("Config tersimpan")
-		else
-			notif("Gagal menyimpan config")
-		end
-	end, itemSetelan)
-
-	tambahTombol(setelan, "Muat config", function()
-		if muatConfig() then
-			notif("Config dimuat")
-		else
-			notif("Config belum tersedia")
-		end
-	end, itemSetelan)
-
-	tambahTombol(setelan, "Reset posisi & ukuran", function()
-		lebar, tinggi = L, T
-		if resetSkala then resetSkala() end
-		root.Position = UDim2.fromOffset(30, 30)
-		tween(root, {Size = UDim2.fromOffset(L, T)})
-		jadwalkanAutoSave()
-	end, itemSetelan)
-
-	-- ===== ANIMASI & FPS =====
-	local tepi = muka:FindFirstChildOfClass("UIStroke")
-	tepi.Color, tepi.Thickness = Color3.new(1, 1, 1), 1.8
-	local kilau = buat("UIGradient", {Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, C.aksen),
-		ColorSequenceKeypoint.new(0.5, C.garis),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 100, 255)),
-	})}, tepi)
-	TweenService:Create(kilau, TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1),
-		{Rotation = 360}):Play()
-
-	skala.Scale = ukuran * 0.6
-	TweenService:Create(skala, TweenInfo.new(0.45, Enum.EasingStyle.Back), {Scale = ukuran}):Play()
-
-	local frame, waktu = 0, os.clock()
-	local k3 = RunService.RenderStepped:Connect(function()
-		if not root.Visible or kecil then return end
-		frame += 1
-		local lewat = os.clock() - waktu
-		if lewat >= 1 then
-			status.Text = ("FPS %d  |  RightShift: sembunyikan"):format(frame / lewat)
-			frame, waktu = 0, os.clock()
-		end
-	end)
-	saatTutup(function() k3:Disconnect() end)
-
-	notif("Panel siap digunakan")
-
-	-- ===== TOMBOL MELAYANG (bisa di-drag & di-clamp) =====
-	local bulat = buat("TextButton", {
-		Text = "≡", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -58, 0.4, 0),
-		BackgroundColor3 = C.latar, TextColor3 = C.teks, TextSize = 22,
-		Font = FONT_JUDUL, AutoButtonColor = false,
-	}, gui)
-	sudut(bulat, 22)
-	local cincin = buat("UIStroke", {
-		Color = C.aksen, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-	}, bulat)
-	TweenService:Create(cincin, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{Transparency = 0.7}):Play()
-
-	local geserBulat, mulaiBulat, posBulatAwal, bergerakBulat = nil, nil, nil, false
-	bulat.InputBegan:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			geserBulat, mulaiBulat, posBulatAwal, bergerakBulat = i, i.Position, bulat.Position, false
-			i.Changed:Connect(function()
-				if i.UserInputState == Enum.UserInputState.End then geserBulat = nil end
-			end)
-		end
-	end)
-	local kb1 = UIS.InputChanged:Connect(function(i)
-		if geserBulat and (i == geserBulat or (geserBulat.UserInputType == Enum.UserInputType.MouseButton1
-			and i.UserInputType == Enum.UserInputType.MouseMovement)) then
-			local d = i.Position - mulaiBulat
-			if d.Magnitude > 6 then bergerakBulat = true end
-			local target = UDim2.new(posBulatAwal.X.Scale, posBulatAwal.X.Offset + d.X,
-				posBulatAwal.Y.Scale, posBulatAwal.Y.Offset + d.Y)
-			bulat.Position = clampPosisi(target, 44, 44, 1)
-		end
-	end)
-	saatTutup(function() kb1:Disconnect() end)
-
-	bulat.Activated:Connect(function()
-		if bergerakBulat then
-			bergerakBulat = false
-			return
-		end
-		root.Visible = not root.Visible
-		if root.Visible then
-			skala.Scale = ukuran * 0.6
-			TweenService:Create(skala, TweenInfo.new(0.35, Enum.EasingStyle.Back), {Scale = ukuran}):Play()
-		end
-	end)
-
-	-- ===== PEGANGAN UKURAN =====
-	local pegang = buat("TextButton", {
-		Text = "◢", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -34, 1, -34),
-		BackgroundTransparency = 1, TextColor3 = C.aksen, TextSize = 16,
-		Font = FONT_JUDUL, TextXAlignment = Enum.TextXAlignment.Right,
-		TextYAlignment = Enum.TextYAlignment.Bottom, ZIndex = 10, AutoButtonColor = false,
-	}, muka)
-	buat("UIPadding", {PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 3)}, pegang)
-
-	local skalaDasar = ukuran
-	resetSkala = function()
-		ukuran = skalaDasar
-		tween(skala, {Scale = ukuran})
+function Window:Tab(nama)
+	jumlahTab += 1
+	local hal, pilih = buatTab(nama, jumlahTab)
+	if jumlahTab == 1 then pilih() end
+	local Tab = {}
+	local function selesai(hasil)
+		jadwalTerapkan()
+		return hasil
 	end
-
-	local tarik, titikAwal, lebarAwal, tinggiAwal
-	pegang.InputBegan:Connect(function(i)
-		if kecil then return end
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			local f = skala.Scale / skalaDasar
-			tarik, titikAwal, lebarAwal, tinggiAwal = i, i.Position, lebar * f, tinggi * f
-		end
-	end)
-	local r1 = UIS.InputChanged:Connect(function(i)
-		if tarik and (i == tarik or (tarik.UserInputType == Enum.UserInputType.MouseButton1
-			and i.UserInputType == Enum.UserInputType.MouseMovement)) then
-			local d = (i.Position - titikAwal) / skalaDasar
-			local w, h = lebarAwal + d.X, tinggiAwal + d.Y
-			local f = math.clamp(math.min(w / L, math.max(h / T, 1)), 0.85, 1.4)
-			ukuran = skalaDasar * f
-			skala.Scale = ukuran
-			lebar = math.clamp(w / f, 200, 520)
-			tinggi = math.clamp(h / f, 240, 640)
-			root.Size = UDim2.fromOffset(lebar, tinggi)
-		end
-	end)
-	local r2 = UIS.InputEnded:Connect(function(i)
-		if not (tarik and (i == tarik or i.UserInputType == Enum.UserInputType.MouseButton1)) then return end
-		tarik = nil
-		for _, h in ipairs(halaman) do
-			if h.wadah.Visible then
-				local isi = h.layout.AbsoluteContentSize.Y / skala.Scale
-				local pas = math.clamp(math.ceil(isi) + 192, 240, 640)
-				if math.abs(tinggi - pas) < 30 then
-					tinggi = pas
-					tween(root, {Size = UDim2.fromOffset(lebar, tinggi)})
-				end
-			end
-		end
-		jadwalkanAutoSave()
-	end)
-	btnMin.Activated:Connect(function()
-		task.defer(function() pegang.Visible = not kecil end)
-	end)
-	saatTutup(function()
-		r1:Disconnect()
-		r2:Disconnect()
-	end)
-
-	pasangGradasi()
-
-	-- ===== FONT TAHOMA OPSIONAL =====
-	if opsi.fontTahoma then
-		local ambilAset = getcustomasset or getsynasset
-		local ok, keluarga = pcall(function()
-			assert(ambilAset and isfile and writefile and isfile("tahoma.ttf"))
-			local biasa = ambilAset("tahoma.ttf")
-			local tebal = isfile("tahomabd.ttf") and ambilAset("tahomabd.ttf") or biasa
-			writefile("tahoma_font.json", HttpService:JSONEncode({
-				name = "Tahoma",
-				faces = {
-					{name = "Regular", weight = 400, style = "normal", assetId = biasa},
-					{name = "Bold", weight = 700, style = "normal", assetId = tebal},
-				},
-			}))
-			return ambilAset("tahoma_font.json")
-		end)
-
-		if ok then
-			local function pakaiTahoma(o)
-				if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-					pcall(function()
-						o.FontFace = Font.new(keluarga, o.FontFace.Weight)
-					end)
-				end
-			end
-			for _, o in ipairs(gui:GetDescendants()) do pakaiTahoma(o) end
-			gui.DescendantAdded:Connect(pakaiTahoma)
-		end
+	function Tab:Tombol(teks, aksi) return selesai(tambahTombol(hal, teks, aksi)) end
+	function Tab:Saklar(teks, aksi, awal) return selesai(tambahSaklar(hal, teks, aksi, awal)) end
+	function Tab:Slider(teks, min, maks, awal, aksi, satuan)
+		return selesai(tambahSlider(hal, teks, min, maks, awal, aksi, satuan))
 	end
+	function Tab:Label(teks) return selesai(E.Label(hal, teks)) end
+	function Tab:Bagian(teks) return selesai(E.Bagian(hal, teks)) end
+	function Tab:Kotak(teks, aksi, awal, petunjuk) return selesai(E.Kotak(hal, teks, aksi, awal, petunjuk)) end
+	function Tab:Dropdown(teks, daftar, aksi, awal) return selesai(E.Dropdown(hal, teks, daftar, aksi, awal)) end
+	function Tab:Keybind(teks, aksi, awal) return selesai(E.Keybind(hal, teks, aksi, awal)) end
+	function Tab:Warna(teks, aksi, awal) return selesai(E.Warna(hal, teks, aksi, awal)) end
+	return Tab
+end
 
-	-- ===== API LIBRARY =====
-	local Window, jumlahTab, semuaTabObj = {}, 0, {}
+-- Simpan data bebas milikmu ke config yang sama
+function Window:Simpan(kunci, nilai) simpan("user/" .. kunci, nilai) end
+function Window:Ambil(kunci, bawaan) return ambil("user/" .. kunci, bawaan) end
 
-	function Window:Tab(nama, opsiTab)
-		opsiTab = opsiTab or {}
-		jumlahTab += 1
-		local hal, pilih, aturModeCari, daftarItem = buatTab(nama, jumlahTab)
-		if not adaTabUser then
-			adaTabUser = true
-			pilih()
-		end
-		if opsiTab.cari then
-			aturModeCari(true)
-		end
+function Window:Notif(teks)
+	notif(teks)
+end
 
-		local Tab = {}
-		function Tab:AktifkanCari(aktif)
-			aturModeCari(aktif ~= false)
-		end
-		function Tab:Label(teks)
-			return tambahLabel(hal, teks, daftarItem)
-		end
-		function Tab:Garis(judulTeks)
-			return tambahGaris(hal, judulTeks, daftarItem)
-		end
-		function Tab:Tombol(teks, aksi)
-			tambahTombol(hal, teks, aksi, daftarItem)
-		end
-		function Tab:Saklar(teks, aksi, awal, idConfig)
-			tambahSaklar(hal, teks, aksi, awal, daftarItem, idConfig)
-		end
-		function Tab:Slider(teks, min, maks, awal, aksi, satuan, idConfig)
-			tambahSlider(hal, teks, min, maks, awal, aksi, satuan, daftarItem, idConfig)
-		end
-		function Tab:Input(teks, placeholder, aksi, resetSaatFocusLost, idConfig)
-			return tambahInput(hal, teks, placeholder, aksi, resetSaatFocusLost, daftarItem, idConfig)
-		end
-		function Tab:Dropdown(teks, daftarOpsi, awal, aksi, idConfig)
-			return tambahDropdown(hal, teks, daftarOpsi, awal, aksi, daftarItem, idConfig)
-		end
-		function Tab:Keybind(teks, defaultKey, aksi, idConfig)
-			tambahKeybind(hal, teks, defaultKey, aksi, daftarItem, idConfig)
-		end
+function Window:SaatTutup(fn)
+	saatTutup(fn)
+end
 
-		table.insert(semuaTabObj, Tab)
-		return Tab
-	end
-
-	function Window:CariSemua(aktif)
-		for _, t in ipairs(semuaTabObj) do
-			t:AktifkanCari(aktif ~= false)
-		end
-	end
-
-	function Window:SimpanConfig()
-		return simpanConfig()
-	end
-
-	function Window:MuatConfig()
-		return muatConfig()
-	end
-
-	function Window:Notif(teks)
-		notif(teks)
-	end
-
-	function Window:SaatTutup(fn)
-		saatTutup(fn)
-	end
-
-	if opsi.autoLoadConfig then
-		task.defer(muatConfig)
-	end
-
-	return Window
+return Window
 end
 
 return Library
