@@ -1,4 +1,4 @@
--- Panel 3D profesional (PC + HP): tab, tombol, saklar, slider, input, dropdown, keybind, search, config, drag, minimize, close
+-- Panel 3D profesional (PC + HP): tab, tombol, saklar, slider, input, dropdown, keybind, search, config, autosave, drag, minimize, close
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -9,7 +9,7 @@ local Library = {}
 
 function Library.new(opsi)
 	opsi = opsi or {}
-	local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.1"
+	local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.2"
 	local NAMA = "Panel3D"
 	local FONT_JUDUL = Enum.Font.ArimoBold
 	local FONT_ISI = Enum.Font.Arimo
@@ -179,47 +179,28 @@ function Library.new(opsi)
 		end
 	end
 
-	-- Sistem simpan & muat konfigurasi
+	-- Sistem simpan, muat & auto save konfigurasi
 	local configHandlers = {}
 	local memoriConfig = {}
 	local namaFileConfig = "Panel3D_" .. (JUDUL:gsub("[^%w_]", "_")) .. ".json"
 	local terapkanTampilan
+	local autoSaveAktif = opsi.autosave ~= false
+	local sedangMuatConfig = false
+	local tokenAutoSave = 0
 
 	local function kumpulkanConfig()
 		local data = {
 			posisi = {root.Position.X.Scale, root.Position.X.Offset, root.Position.Y.Scale, root.Position.Y.Offset},
 			ukuran = {lebar, tinggi},
 			notif = notifAktif,
+			autosave = autoSaveAktif,
 		}
-		for kunci, fnGet in pairs(configHandlers) do
-			if fnGet.get then
-				data[kunci] = fnGet.get()
+		for kunci, handler in pairs(configHandlers) do
+			if handler.get then
+				data[kunci] = handler.get()
 			end
 		end
 		return data
-	end
-
-	local function terapkanConfig(data)
-		if type(data) ~= "table" then return false end
-		if type(data.posisi) == "table" and #data.posisi == 4 then
-			root.Position = UDim2.new(data.posisi[1], data.posisi[2], data.posisi[3], data.posisi[4])
-		end
-		if type(data.ukuran) == "table" and #data.ukuran == 2 then
-			lebar = math.clamp(tonumber(data.ukuran[1]) or L, 200, 520)
-			tinggi = math.clamp(tonumber(data.ukuran[2]) or T, 240, 640)
-			root.Size = UDim2.fromOffset(lebar, tinggi)
-		end
-		if type(data.notif) == "boolean" then
-			notifAktif = data.notif
-		end
-		for kunci, nilai in pairs(data) do
-			local handler = configHandlers[kunci]
-			if handler and handler.set then
-				pcall(handler.set, nilai)
-			end
-		end
-		if terapkanTampilan then terapkanTampilan() end
-		return true
 	end
 
 	local function simpanConfig()
@@ -232,6 +213,46 @@ function Library.new(opsi)
 			pcall(writefile, namaFileConfig, encoded)
 		end
 		return true
+	end
+
+	local function jadwalkanAutoSave()
+		if not autoSaveAktif or sedangMuatConfig or sudahBersih then return end
+		tokenAutoSave += 1
+		local tokenSaatIni = tokenAutoSave
+		task.delay(0.35, function()
+			if sudahBersih or not autoSaveAktif or tokenAutoSave ~= tokenSaatIni then return end
+			simpanConfig()
+		end)
+	end
+
+	local function terapkanConfig(data)
+		if type(data) ~= "table" then return false end
+		sedangMuatConfig = true
+		local ok, err = pcall(function()
+			if type(data.posisi) == "table" and #data.posisi == 4 then
+				root.Position = UDim2.new(data.posisi[1], data.posisi[2], data.posisi[3], data.posisi[4])
+			end
+			if type(data.ukuran) == "table" and #data.ukuran == 2 then
+				lebar = math.clamp(tonumber(data.ukuran[1]) or L, 200, 520)
+				tinggi = math.clamp(tonumber(data.ukuran[2]) or T, 240, 640)
+				root.Size = UDim2.fromOffset(lebar, tinggi)
+			end
+			if type(data.notif) == "boolean" then
+				notifAktif = data.notif
+			end
+			if type(data.autosave) == "boolean" then
+				autoSaveAktif = data.autosave
+			end
+			for kunci, nilai in pairs(data) do
+				local handler = configHandlers[kunci]
+				if handler and handler.set then
+					pcall(handler.set, nilai)
+				end
+			end
+			if terapkanTampilan then terapkanTampilan() end
+		end)
+		sedangMuatConfig = false
+		return ok and not err
 	end
 
 	local function muatConfig()
@@ -418,7 +439,7 @@ function Library.new(opsi)
 		end)
 	end
 
-	local function tambahSaklar(hal, teks, aksi, awal, daftarItem, idConfig)
+	local function tambahSaklar(hal, teks, aksi, awal, daftarItem, idConfig, skipAutoSave)
 		local b = baris(hal, teks, daftarItem)
 		local rel = buat("Frame", {
 			Size = UDim2.fromOffset(36, 20), Position = UDim2.new(1, -46, 0, 10),
@@ -441,6 +462,7 @@ function Library.new(opsi)
 			if aksi then aksi(nyala) end
 			if not senyap then
 				notif(teks .. (nyala and " aktif" or " nonaktif"))
+				if not skipAutoSave then jadwalkanAutoSave() end
 			end
 		end
 
@@ -515,18 +537,21 @@ function Library.new(opsi)
 				aktif, hal.ScrollingEnabled = i, false
 				terakhir = atur(i.Position.X)
 				if aksi then aksi(terakhir) end
+				jadwalkanAutoSave()
 			end
 		end)
 		local a = UIS.InputChanged:Connect(function(i)
 			if aktif and (i == aktif or i.UserInputType == Enum.UserInputType.MouseMovement) then
 				terakhir = atur(i.Position.X)
 				if aksi then aksi(terakhir) end
+				jadwalkanAutoSave()
 			end
 		end)
 		local z = UIS.InputEnded:Connect(function(i)
 			if aktif and (i == aktif or i.UserInputType == Enum.UserInputType.MouseButton1) then
 				aktif, hal.ScrollingEnabled = nil, true
 				if aksi then aksi(terakhir) end
+				jadwalkanAutoSave()
 			end
 		end)
 		saatTutup(function()
@@ -612,6 +637,7 @@ function Library.new(opsi)
 			if sudahBersih then return end
 			local nilai = kotak.Text
 			if aksi then aksi(nilai, enterDitekan) end
+			jadwalkanAutoSave()
 			if resetSaatFocusLost then
 				kotak.Text = ""
 			end
@@ -659,7 +685,7 @@ function Library.new(opsi)
 		sudut(daftarMenu, 8)
 		buat("UIStroke", {Color = C.aksen}, daftarMenu)
 
-		local listLayout = buat("UIListLayout", {
+		buat("UIListLayout", {
 			Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
 		}, daftarMenu)
 		buat("UIPadding", {
@@ -674,8 +700,9 @@ function Library.new(opsi)
 			panah.Text = "▾"
 			daftarMenu.Visible = false
 			wadah.Size = UDim2.new(1, -8, 0, 43)
-			if aksi and not senyap then
-				aksi(terpilih)
+			if not senyap then
+				if aksi then aksi(terpilih) end
+				jadwalkanAutoSave()
 			end
 		end
 
@@ -693,7 +720,7 @@ function Library.new(opsi)
 				sudut(itemBtn, 6)
 				itemBtn.Activated:Connect(function()
 					pilihOpsi(opsiItem, false)
-					if not senyap then notif(teks .. ": " .. tostring(opsiItem)) end
+					notif(teks .. ": " .. tostring(opsiItem))
 				end)
 			end
 		end
@@ -756,11 +783,14 @@ function Library.new(opsi)
 		sudut(chip, 6)
 		buat("UIStroke", {Color = C.garis}, chip)
 
-		local function setKunci(keyCodeBaru)
+		local function setKunci(keyCodeBaru, senyap)
 			kunciAktif = keyCodeBaru
 			menungguInput = false
 			chip.Text = kunciAktif and kunciAktif.Name or "None"
 			chip.TextColor3 = C.aksen
+			if not senyap then
+				jadwalkanAutoSave()
+			end
 		end
 
 		chip.Activated:Connect(function()
@@ -781,9 +811,10 @@ function Library.new(opsi)
 			if menungguInput then
 				if input.UserInputType == Enum.UserInputType.Keyboard then
 					if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.Backspace then
-						setKunci(nil)
+						setKunci(nil, false)
+						notif(teks .. " dihapus")
 					else
-						setKunci(input.KeyCode)
+						setKunci(input.KeyCode, false)
 						notif(teks .. " -> " .. input.KeyCode.Name)
 					end
 				end
@@ -803,9 +834,9 @@ function Library.new(opsi)
 				get = function() return kunciAktif and kunciAktif.Name or nil end,
 				set = function(namaKey)
 					if type(namaKey) == "string" and Enum.KeyCode[namaKey] then
-						setKunci(Enum.KeyCode[namaKey])
+						setKunci(Enum.KeyCode[namaKey], true)
 					elseif namaKey == nil then
-						setKunci(nil)
+						setKunci(nil, true)
 					end
 				end,
 			}
@@ -842,7 +873,6 @@ function Library.new(opsi)
 	nama.TextTruncate = Enum.TextTruncate.AtEnd
 	akun.TextTruncate = Enum.TextTruncate.AtEnd
 
-	-- Fungsi pembatas posisi agar tidak keluar layar
 	local function clampPosisi(posBaru, lebarObj, tinggiObj, skalaObj)
 		local vp = workspace.CurrentCamera.ViewportSize
 		local s = skalaObj or 1
@@ -865,7 +895,10 @@ function Library.new(opsi)
 		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
 			geser, mulai, posAwal = i, i.Position, root.Position
 			i.Changed:Connect(function()
-				if i.UserInputState == Enum.UserInputState.End then geser = nil end
+				if i.UserInputState == Enum.UserInputState.End then
+					geser = nil
+					jadwalkanAutoSave()
+				end
 			end)
 		end
 	end)
@@ -1012,12 +1045,21 @@ function Library.new(opsi)
 	local setelan, bukaSetelan, _, itemSetelan = buatTab("Pengaturan", 100)
 	bukaSetelan()
 
-	tambahSaklar(setelan, "Notifikasi", function(on) notifAktif = on end, true, itemSetelan)
+	tambahSaklar(setelan, "Auto Save", function(on)
+		autoSaveAktif = on
+		if on then simpanConfig() end
+	end, autoSaveAktif, itemSetelan, nil, true)
+
+	tambahSaklar(setelan, "Notifikasi", function(on)
+		notifAktif = on
+		jadwalkanAutoSave()
+	end, true, itemSetelan)
 
 	tambahTombol(setelan, "Ganti tema warna", function()
 		nomorTema = nomorTema % #TEMA + 1
 		pasangGradasi(TEMA[nomorTema])
 		notif("Tema: " .. TEMA[nomorTema].nama)
+		jadwalkanAutoSave()
 	end, itemSetelan)
 
 	configHandlers["_tema"] = {
@@ -1042,10 +1084,14 @@ function Library.new(opsi)
 	kotak.FocusLost:Connect(function()
 		if kotak.Text:match("^%s*$") then
 			pasangGradasi(nomorTema > 0 and TEMA[nomorTema] or nil)
+			jadwalkanAutoSave()
 			return
 		end
 		local id = tonumber(kotak.Text:match("%d+"))
-		if id then pasangGambar(id) end
+		if id then
+			pasangGambar(id)
+			jadwalkanAutoSave()
+		end
 	end)
 
 	tambahSlider(setelan, "Transparansi", 0, 100, 0, function(v)
@@ -1074,6 +1120,7 @@ function Library.new(opsi)
 		if resetSkala then resetSkala() end
 		root.Position = UDim2.fromOffset(30, 30)
 		tween(root, {Size = UDim2.fromOffset(L, T)})
+		jadwalkanAutoSave()
 	end, itemSetelan)
 
 	-- ===== ANIMASI & FPS =====
@@ -1199,6 +1246,7 @@ function Library.new(opsi)
 				end
 			end
 		end
+		jadwalkanAutoSave()
 	end)
 	btnMin.Activated:Connect(function()
 		task.defer(function() pegang.Visible = not kecil end)
@@ -1304,6 +1352,13 @@ function Library.new(opsi)
 	function Window:SaatTutup(fn)
 		saatTutup(fn)
 	end
+
+	-- Muat konfigurasi otomatis setelah seluruh UI bawaan siap
+	task.defer(function()
+		if not sudahBersih then
+			muatConfig()
+		end
+	end)
 
 	return Window
 end
