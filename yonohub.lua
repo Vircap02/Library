@@ -3,6 +3,7 @@ local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
+local Stats = game:GetService("Stats")
 
 local SimpleAutoGui = {}
 SimpleAutoGui.__index = SimpleAutoGui
@@ -112,6 +113,27 @@ local function bounceButton(btn, downScale)
 	tween(scaleInst, { Scale = 1 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 end
 
+local function formatDuration(sec)
+	local s = math.max(0, math.floor(sec))
+	local m = math.floor(s / 60)
+	local r = s % 60
+	return ("%02d:%02d"):format(m, r)
+end
+
+local function getPingMs()
+	local ok, pingVal = pcall(function()
+		local netItem = Stats and Stats.Network and Stats.Network.ServerStatsItem and Stats.Network.ServerStatsItem["Data Ping"]
+		if netItem and type(netItem.GetValue) == "function" then
+			return netItem:GetValue()
+		end
+		return nil
+	end)
+	if ok and type(pingVal) == "number" and pingVal > 0 then
+		return math.floor(pingVal + 0.5)
+	end
+	return nil
+end
+
 local function getEnvTable()
 	if type(getgenv) == "function" then
 		local ok, env = pcall(getgenv)
@@ -175,6 +197,7 @@ function SimpleAutoGui.new(options)
 	local showToast = options.ShowToast ~= false
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
+	local showLiveStats = options.ShowLiveStats ~= false
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
@@ -195,6 +218,9 @@ function SimpleAutoGui.new(options)
 		if type(savedData.SideLights) == "boolean" then
 			sideLightsEnabled = savedData.SideLights
 		end
+		if type(savedData.ShowLiveStats) == "boolean" then
+			showLiveStats = savedData.ShowLiveStats
+		end
 	end
 
 	local existing = playerGui:FindFirstChild("SimpleAutoGui")
@@ -214,6 +240,7 @@ function SimpleAutoGui.new(options)
 		return conn
 	end
 
+	local startClock = os.clock()
 	local minWidth = 240
 	local maxWidth = 560
 	local minExpandedHeight = options.MinHeight or 185
@@ -222,20 +249,26 @@ function SimpleAutoGui.new(options)
 	local panelWidth = math.clamp(options.Width or 264, minWidth, maxWidth)
 	local headerHeight = 42
 	local tabBarHeight = 28
+	local liveBarHeight = 20
 	local contentPadTop = 8
 	local contentPadBottom = 8
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
 	local mainContentHeight = 46
-	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 -- Theme + Opacity + Misc + ExtraControlsRow
+	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
 	local manualResizeActive = false
+
+	local function getLiveBarSpace()
+		return showLiveStats and (liveBarHeight + 5) or 0
+	end
 
 	local function computeFittedHeight()
 		local activePageHeight = (activeTabIndex == 2) and settingContentHeight or mainContentHeight
 		local total = headerHeight
 			+ contentPadTop
+			+ getLiveBarSpace()
 			+ tabBarHeight
 			+ 6
 			+ activePageHeight
@@ -349,6 +382,7 @@ function SimpleAutoGui.new(options)
 	rightSideLight.Parent = frame
 	addCorner(rightSideLight, 2)
 
+	-- Header Bar (42px)
 	local headerBar = Instance.new("Frame")
 	headerBar.Name = "Header"
 	headerBar.Size = UDim2.new(1, 0, 0, headerHeight)
@@ -377,7 +411,7 @@ function SimpleAutoGui.new(options)
 	addCorner(accentBar, 2)
 
 	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Size = UDim2.new(1, -80, 0, 18)
+	titleLabel.Size = UDim2.new(1, -125, 0, 18)
 	titleLabel.Position = UDim2.fromOffset(24, 5)
 	titleLabel.BackgroundTransparency = 1
 	titleLabel.Text = titleText
@@ -389,7 +423,7 @@ function SimpleAutoGui.new(options)
 	titleLabel.Parent = headerBar
 
 	local statusLabel = Instance.new("TextLabel")
-	statusLabel.Size = UDim2.new(1, -80, 0, 12)
+	statusLabel.Size = UDim2.new(1, -125, 0, 12)
 	statusLabel.Position = UDim2.fromOffset(24, 24)
 	statusLabel.BackgroundTransparency = 1
 	statusLabel.Text = initialState and activeSubtitle or idleSubtitle
@@ -399,6 +433,39 @@ function SimpleAutoGui.new(options)
 	statusLabel.TextSize = 10
 	statusLabel.ZIndex = 5
 	statusLabel.Parent = headerBar
+
+	-- Badge Live di Header
+	local liveBadge = Instance.new("Frame")
+	liveBadge.Name = "LiveBadge"
+	liveBadge.Size = UDim2.fromOffset(42, 18)
+	liveBadge.Position = UDim2.new(1, -83, 0.5, -9)
+	liveBadge.BackgroundColor3 = initialState and DefaultTheme.OnBg or DefaultTheme.RowBg
+	liveBadge.BorderSizePixel = 0
+	liveBadge.ZIndex = 6
+	liveBadge.Parent = headerBar
+	addCorner(liveBadge, 6)
+	local liveBadgeStroke = addStroke(liveBadge, initialState and DefaultTheme.OnStroke or DefaultTheme.Stroke, 1)
+
+	local liveDot = Instance.new("Frame")
+	liveDot.Size = UDim2.fromOffset(6, 6)
+	liveDot.Position = UDim2.fromOffset(6, 6)
+	liveDot.BackgroundColor3 = initialState and Color3.fromRGB(160, 255, 200) or DefaultTheme.TextMuted
+	liveDot.BorderSizePixel = 0
+	liveDot.ZIndex = 7
+	liveDot.Parent = liveBadge
+	addCorner(liveDot, 3)
+
+	local liveBadgeText = Instance.new("TextLabel")
+	liveBadgeText.Size = UDim2.new(1, -15, 1, 0)
+	liveBadgeText.Position = UDim2.fromOffset(14, 0)
+	liveBadgeText.BackgroundTransparency = 1
+	liveBadgeText.Text = initialState and "LIVE" or "IDLE"
+	liveBadgeText.TextColor3 = DefaultTheme.TextMain
+	liveBadgeText.TextXAlignment = Enum.TextXAlignment.Left
+	liveBadgeText.Font = Enum.Font.GothamBold
+	liveBadgeText.TextSize = 8
+	liveBadgeText.ZIndex = 7
+	liveBadgeText.Parent = liveBadge
 
 	local minimizeBtn = Instance.new("TextButton")
 	minimizeBtn.Size = UDim2.fromOffset(26, 26)
@@ -430,10 +497,36 @@ function SimpleAutoGui.new(options)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = content
 
+	-- Bar Live Stats (FPS, Ping, Uptime) di atas TabBar
+	local liveStatsBar = Instance.new("Frame")
+	liveStatsBar.Name = "LiveStatsBar"
+	liveStatsBar.Size = UDim2.new(1, 0, 0, liveBarHeight)
+	liveStatsBar.Position = UDim2.new()
+	liveStatsBar.BackgroundColor3 = DefaultTheme.RowBg
+	liveStatsBar.BorderSizePixel = 0
+	liveStatsBar.Visible = showLiveStats
+	liveStatsBar.ZIndex = 4
+	liveStatsBar.Parent = content
+	addCorner(liveStatsBar, 6)
+	addStroke(liveStatsBar, DefaultTheme.Stroke, 1)
+
+	local liveStatsLabel = Instance.new("TextLabel")
+	liveStatsLabel.Size = UDim2.new(1, -14, 1, 0)
+	liveStatsLabel.Position = UDim2.fromOffset(7, 0)
+	liveStatsLabel.BackgroundTransparency = 1
+	liveStatsLabel.Text = "FPS: 60 | Ping: --ms | 00:00"
+	liveStatsLabel.TextColor3 = DefaultTheme.TextMuted
+	liveStatsLabel.TextXAlignment = Enum.TextXAlignment.Left
+	liveStatsLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	liveStatsLabel.Font = Enum.Font.GothamSemibold
+	liveStatsLabel.TextSize = 9
+	liveStatsLabel.ZIndex = 5
+	liveStatsLabel.Parent = liveStatsBar
+
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "TabBar"
 	tabBar.Size = UDim2.new(1, 0, 0, tabBarHeight)
-	tabBar.Position = UDim2.new()
+	tabBar.Position = UDim2.fromOffset(0, getLiveBarSpace())
 	tabBar.BackgroundTransparency = 1
 	tabBar.ZIndex = 4
 	tabBar.Parent = content
@@ -466,12 +559,13 @@ function SimpleAutoGui.new(options)
 	local mainTabBtn = makeTabButton(mainTabName, 1)
 	local settingTabBtn = makeTabButton(settingTabName, 2)
 
-	local pageOffsetBottom = tabBarHeight + 6 + (showProfile and (profileHeight + 4) or 0)
+	local pageTopOffset = getLiveBarSpace() + tabBarHeight + 6
+	local pageOffsetBottom = pageTopOffset + (showProfile and (profileHeight + 4) or 0)
 
 	local mainPage = Instance.new("ScrollingFrame")
 	mainPage.Name = "MainPage"
 	mainPage.Size = UDim2.new(1, 0, 1, -pageOffsetBottom)
-	mainPage.Position = UDim2.fromOffset(0, tabBarHeight + 6)
+	mainPage.Position = UDim2.fromOffset(0, pageTopOffset)
 	mainPage.BackgroundTransparency = 1
 	mainPage.BorderSizePixel = 0
 	mainPage.ScrollBarThickness = 3
@@ -483,7 +577,7 @@ function SimpleAutoGui.new(options)
 	local settingPage = Instance.new("ScrollingFrame")
 	settingPage.Name = "SettingPage"
 	settingPage.Size = UDim2.new(1, 0, 1, -pageOffsetBottom)
-	settingPage.Position = UDim2.fromOffset(0, tabBarHeight + 6)
+	settingPage.Position = UDim2.fromOffset(0, pageTopOffset)
 	settingPage.BackgroundTransparency = 1
 	settingPage.BorderSizePixel = 0
 	settingPage.ScrollBarThickness = 3
@@ -499,7 +593,7 @@ function SimpleAutoGui.new(options)
 	settingList.SortOrder = Enum.SortOrder.LayoutOrder
 	settingList.Parent = settingPage
 
-	-- === ISI TAB 1: AUTO PLAY ROW ===
+	-- === ISI TAB 1: AUTO PLAY ROW + GLOW PULSE INDICATOR ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, 0, 0, 46)
@@ -510,11 +604,22 @@ function SimpleAutoGui.new(options)
 	row.ZIndex = 4
 	row.Parent = mainPage
 	addCorner(row, 9)
-	addStroke(row, DefaultTheme.Stroke, 1)
+	local mainRowStroke = addStroke(row, DefaultTheme.Stroke, 1)
+
+	local mainGlowStrip = Instance.new("Frame")
+	mainGlowStrip.Name = "MainGlowStrip"
+	mainGlowStrip.Size = UDim2.new(0, 4, 1, -10)
+	mainGlowStrip.Position = UDim2.fromOffset(4, 5)
+	mainGlowStrip.BackgroundColor3 = DefaultTheme.OnStroke
+	mainGlowStrip.BackgroundTransparency = initialState and 0.15 or 1
+	mainGlowStrip.BorderSizePixel = 0
+	mainGlowStrip.ZIndex = 5
+	mainGlowStrip.Parent = row
+	addCorner(mainGlowStrip, 2)
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -86, 1, 0)
-	label.Position = UDim2.fromOffset(12, 0)
+	label.Size = UDim2.new(1, -94, 1, 0)
+	label.Position = UDim2.fromOffset(14, 0)
 	label.BackgroundTransparency = 1
 	label.Text = options.ToggleLabel or "Auto Play"
 	label.TextColor3 = DefaultTheme.TextMain
@@ -703,7 +808,6 @@ function SimpleAutoGui.new(options)
 	addCorner(floatToggleBtn, 6)
 	addStroke(floatToggleBtn, DefaultTheme.Stroke, 1)
 
-	-- Baris Side Lights & Reset Size di Tab Setting
 	local extraSettingCard = Instance.new("Frame")
 	extraSettingCard.Name = "ExtraSettingCard"
 	extraSettingCard.LayoutOrder = 4
@@ -744,6 +848,32 @@ function SimpleAutoGui.new(options)
 	resetSizeBtn.Parent = extraSettingCard
 	addCorner(resetSizeBtn, 6)
 	addStroke(resetSizeBtn, DefaultTheme.Stroke, 1)
+
+	local statsSettingCard = Instance.new("Frame")
+	statsSettingCard.Name = "StatsSettingCard"
+	statsSettingCard.LayoutOrder = 5
+	statsSettingCard.Size = UDim2.new(1, 0, 0, 32)
+	statsSettingCard.BackgroundColor3 = DefaultTheme.RowBg
+	statsSettingCard.BorderSizePixel = 0
+	statsSettingCard.ZIndex = 4
+	statsSettingCard.Parent = settingPage
+	addCorner(statsSettingCard, 8)
+	addStroke(statsSettingCard, DefaultTheme.Stroke, 1)
+
+	local liveStatsToggleBtn = Instance.new("TextButton")
+	liveStatsToggleBtn.Name = "LiveStatsToggleBtn"
+	liveStatsToggleBtn.Size = UDim2.new(1, -16, 0, 22)
+	liveStatsToggleBtn.Position = UDim2.fromOffset(8, 5)
+	liveStatsToggleBtn.BackgroundColor3 = DefaultTheme.HeaderBg
+	liveStatsToggleBtn.Text = "Live Stats (FPS/Ping): " .. (showLiveStats and "ON" or "OFF")
+	liveStatsToggleBtn.TextColor3 = DefaultTheme.TextMain
+	liveStatsToggleBtn.Font = Enum.Font.GothamBold
+	liveStatsToggleBtn.TextSize = 10
+	liveStatsToggleBtn.BorderSizePixel = 0
+	liveStatsToggleBtn.ZIndex = 5
+	liveStatsToggleBtn.Parent = statsSettingCard
+	addCorner(liveStatsToggleBtn, 6)
+	addStroke(liveStatsToggleBtn, DefaultTheme.Stroke, 1)
 
 	-- === KARTU PROFIL USER ===
 	local profileCard, avatarImg, avatarStroke
@@ -829,6 +959,8 @@ function SimpleAutoGui.new(options)
 	local topHandle = makeResizeHandle("ResizeTop", UDim2.new(1, -50, 0, 4), UDim2.new(0, 10, 0, 0))
 	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 6), UDim2.new(0, 12, 1, -6))
 
+	local minimizeToken = 0
+
 	local function applySideLightsVisibility()
 		local active = sideLightsEnabled and (not isMinimized)
 		borderLightGrad.Enabled = active
@@ -838,33 +970,76 @@ function SimpleAutoGui.new(options)
 		sideLightToggleBtn.Text = "Side Light: " .. (sideLightsEnabled and "ON" or "OFF")
 	end
 
-	local function applyMinimizeState()
-		content.Visible = not isMinimized
-		headerFix.Visible = not isMinimized
-		rightHandle.Visible = not isMinimized
-		topHandle.Visible = not isMinimized
-		bottomHandle.Visible = not isMinimized
-		for _, sh in ipairs(shadows) do
-			sh.Visible = not isMinimized
-		end
-		applySideLightsVisibility()
+	local function applyMinimizeState(instant)
+		minimizeToken += 1
+		local myToken = minimizeToken
 		minimizeBtn.Text = isMinimized and "+" or "-"
+
 		if isMinimized then
-			root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
-			frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+			content.Visible = false
+			headerFix.Visible = false
+			rightHandle.Visible = false
+			topHandle.Visible = false
+			bottomHandle.Visible = false
+			panelStroke.Enabled = false
+			for _, sh in ipairs(shadows) do
+				sh.Visible = false
+			end
+			applySideLightsVisibility()
+
+			if instant then
+				root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+				frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+				clampRootToViewport()
+			else
+				frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+				local t = tween(root, { Size = UDim2.fromOffset(panelWidth, baseMinHeight) }, 0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				t.Completed:Connect(function()
+					if minimizeToken == myToken and isMinimized then
+						clampRootToViewport()
+					end
+				end)
+			end
 		else
 			if autoFitHeight and not manualResizeActive then
 				currentExpandedHeight = computeFittedHeight()
 			end
-			root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
 			frame.Size = UDim2.fromScale(1, 1)
+			if instant then
+				root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
+				content.Visible = true
+				headerFix.Visible = true
+				rightHandle.Visible = true
+				topHandle.Visible = true
+				bottomHandle.Visible = true
+				for _, sh in ipairs(shadows) do
+					sh.Visible = true
+				end
+				applySideLightsVisibility()
+				clampRootToViewport()
+			else
+				local t = tween(root, { Size = UDim2.fromOffset(panelWidth, currentExpandedHeight) }, 0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				t.Completed:Connect(function()
+					if minimizeToken == myToken and not isMinimized then
+						content.Visible = true
+						headerFix.Visible = true
+						rightHandle.Visible = true
+						topHandle.Visible = true
+						bottomHandle.Visible = true
+						for _, sh in ipairs(shadows) do
+							sh.Visible = true
+						end
+						applySideLightsVisibility()
+						clampRootToViewport()
+					end
+				end)
+			end
 		end
-		clampRootToViewport()
 	end
 
 	local function syncPanelHeight(forceFit)
 		if isMinimized then
-			applyMinimizeState()
+			applyMinimizeState(true)
 			return
 		end
 		if autoFitHeight and (forceFit or not manualResizeActive) then
@@ -875,10 +1050,25 @@ function SimpleAutoGui.new(options)
 		clampRootToViewport()
 	end
 
+	local function applyLiveStatsVisibility()
+		liveStatsBar.Visible = showLiveStats
+		liveStatsToggleBtn.Text = "Live Stats (FPS/Ping): " .. (showLiveStats and "ON" or "OFF")
+		local topOff = getLiveBarSpace() + tabBarHeight + 6
+		local botOff = topOff + (showProfile and (profileHeight + 4) or 0)
+		tabBar.Position = UDim2.fromOffset(0, getLiveBarSpace())
+		mainPage.Position = UDim2.fromOffset(0, topOff)
+		mainPage.Size = UDim2.new(1, 0, 1, -botOff)
+		settingPage.Position = UDim2.fromOffset(0, topOff)
+		settingPage.Size = UDim2.new(1, 0, 1, -botOff)
+		if not isMinimized and autoFitHeight and not manualResizeActive then
+			syncPanelHeight(true)
+		end
+	end
+
 	minimizeBtn.MouseButton1Click:Connect(function()
 		bounceButton(minimizeBtn, 0.86)
 		isMinimized = not isMinimized
-		applyMinimizeState()
+		applyMinimizeState(false)
 	end)
 
 	local function spawnRipple(targetRow, xPos)
@@ -958,6 +1148,7 @@ function SimpleAutoGui.new(options)
 	local sliderRows = {}
 	local extraToggleRows = {}
 	local extraToggleStates = {}
+	local activeGlowStrips = { mainGlowStrip }
 	local extraActionRows = {}
 	local extraActionButtons = {}
 	local extraLabels = {}
@@ -1031,6 +1222,7 @@ function SimpleAutoGui.new(options)
 			ShowToast = showToast,
 			ShowFloatingButton = showFloatingButton,
 			SideLights = sideLightsEnabled,
+			ShowLiveStats = showLiveStats,
 			PosXScale = savePositionEnabled and root.Position.X.Scale or nil,
 			PosXOffset = savePositionEnabled and root.Position.X.Offset or nil,
 			PosYScale = savePositionEnabled and root.Position.Y.Scale or nil,
@@ -1065,13 +1257,21 @@ function SimpleAutoGui.new(options)
 		btn.Text = state and "ON" or "OFF"
 		btn.BackgroundColor3 = state and DefaultTheme.OnBg or DefaultTheme.OffBg
 		btnStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.OffStroke
+		mainRowStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.Stroke
+		mainGlowStrip.BackgroundTransparency = state and 0.15 or 1
 		statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
+
+		liveBadge.BackgroundColor3 = state and DefaultTheme.OnBg or frame.BackgroundColor3
+		liveBadgeStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.Stroke
+		liveDot.BackgroundColor3 = state and Color3.fromRGB(160, 255, 200) or DefaultTheme.TextMuted
+		liveBadgeText.Text = state and "LIVE" or "IDLE"
 	end
 
 	refreshVisual()
 	refreshTabVisual()
 	refreshChipVisual()
 	applySideLightsVisibility()
+	applyLiveStatsVisibility()
 
 	local targetScale = uiScale.Scale
 	uiScale.Scale = targetScale * 0.75
@@ -1119,6 +1319,14 @@ function SimpleAutoGui.new(options)
 	function controller:SetSideLights(enabled, shouldSave)
 		sideLightsEnabled = enabled == true
 		applySideLightsVisibility()
+		if shouldSave ~= false then
+			saveSettingsNow()
+		end
+	end
+
+	function controller:SetLiveStats(enabled, shouldSave)
+		showLiveStats = enabled == true
+		applyLiveStatsVisibility()
 		if shouldSave ~= false then
 			saveSettingsNow()
 		end
@@ -1181,6 +1389,8 @@ function SimpleAutoGui.new(options)
 			opacityCard.BackgroundColor3 = themeData.RowBg
 			miscCard.BackgroundColor3 = themeData.RowBg
 			extraSettingCard.BackgroundColor3 = themeData.RowBg
+			statsSettingCard.BackgroundColor3 = themeData.RowBg
+			liveStatsBar.BackgroundColor3 = themeData.RowBg
 			minimizeBtn.BackgroundColor3 = themeData.RowBg
 			if profileCard then profileCard.BackgroundColor3 = themeData.RowBg end
 			for _, sRow in ipairs(sliderRows) do
@@ -1205,6 +1415,7 @@ function SimpleAutoGui.new(options)
 			end
 		end
 		refreshSideLightColors()
+		refreshVisual()
 		refreshTabVisual()
 		refreshChipVisual()
 		if shouldSave ~= false then
@@ -1239,6 +1450,8 @@ function SimpleAutoGui.new(options)
 		opacityCard.BackgroundTransparency = math.max(p, opacityCard.BackgroundTransparency)
 		miscCard.BackgroundTransparency = math.max(p, miscCard.BackgroundTransparency)
 		extraSettingCard.BackgroundTransparency = math.max(p, extraSettingCard.BackgroundTransparency)
+		statsSettingCard.BackgroundTransparency = math.max(p, statsSettingCard.BackgroundTransparency)
+		liveStatsBar.BackgroundTransparency = math.max(p, liveStatsBar.BackgroundTransparency)
 		if profileCard then
 			profileCard.BackgroundTransparency = math.max(p, profileCard.BackgroundTransparency)
 		end
@@ -1282,12 +1495,22 @@ function SimpleAutoGui.new(options)
 		tRow.ZIndex = 4
 		tRow.Parent = targetParent
 		addCorner(tRow, 9)
-		addStroke(tRow, DefaultTheme.Stroke, 1)
+		local tRowStroke = addStroke(tRow, DefaultTheme.Stroke, 1)
 		table.insert(extraToggleRows, tRow)
 
+		local tGlow = Instance.new("Frame")
+		tGlow.Size = UDim2.new(0, 3, 1, -10)
+		tGlow.Position = UDim2.fromOffset(4, 5)
+		tGlow.BackgroundColor3 = DefaultTheme.OnStroke
+		tGlow.BackgroundTransparency = currentToggleState and 0.15 or 1
+		tGlow.BorderSizePixel = 0
+		tGlow.ZIndex = 5
+		tGlow.Parent = tRow
+		addCorner(tGlow, 2)
+
 		local tLabel = Instance.new("TextLabel")
-		tLabel.Size = UDim2.new(1, -86, 1, 0)
-		tLabel.Position = UDim2.fromOffset(12, 0)
+		tLabel.Size = UDim2.new(1, -94, 1, 0)
+		tLabel.Position = UDim2.fromOffset(13, 0)
 		tLabel.BackgroundTransparency = 1
 		tLabel.Text = text
 		tLabel.TextColor3 = DefaultTheme.TextMain
@@ -1313,10 +1536,13 @@ function SimpleAutoGui.new(options)
 			tBtn.Text = currentToggleState and onText or offText
 			tBtn.BackgroundColor3 = currentToggleState and DefaultTheme.OnBg or DefaultTheme.OffBg
 			tStroke.Color = currentToggleState and DefaultTheme.OnStroke or DefaultTheme.OffStroke
+			tRowStroke.Color = currentToggleState and DefaultTheme.OnStroke or DefaultTheme.Stroke
+			tGlow.BackgroundTransparency = currentToggleState and 0.15 or 1
 			extraToggleStates[id] = currentToggleState
 		end
 
 		paintToggle()
+		table.insert(activeGlowStrips, { strip = tGlow, getActive = function() return currentToggleState end })
 
 		bindSafeTap(tRow, tBtn, function(xPos)
 			currentToggleState = not currentToggleState
@@ -1337,6 +1563,8 @@ function SimpleAutoGui.new(options)
 
 		return id
 	end
+
+	table.insert(activeGlowStrips, { strip = mainGlowStrip, getActive = function() return state end })
 
 	function controller:GetToggleValue(id)
 		return extraToggleStates[id]
@@ -1560,11 +1788,18 @@ function SimpleAutoGui.new(options)
 
 	function controller:SetVisible(visible)
 		local show = visible == true
-		root.Visible = show
 		if show then
 			clampRootToViewport()
-			uiScale.Scale = targetScale * 0.75
-			tween(uiScale, { Scale = targetScale }, 0.25, Enum.EasingStyle.Back)
+			root.Visible = true
+			uiScale.Scale = targetScale * 0.78
+			tween(uiScale, { Scale = targetScale }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		else
+			local t = tween(uiScale, { Scale = targetScale * 0.85 }, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			t.Completed:Connect(function()
+				if not root.Visible then return end
+				root.Visible = false
+				uiScale.Scale = targetScale
+			end)
 		end
 	end
 
@@ -1625,6 +1860,12 @@ function SimpleAutoGui.new(options)
 		bounceButton(sideLightToggleBtn, 0.88)
 		controller:SetSideLights(not sideLightsEnabled, true)
 		notify("Side Light: " .. (sideLightsEnabled and "ON" or "OFF"))
+	end)
+
+	liveStatsToggleBtn.MouseButton1Click:Connect(function()
+		bounceButton(liveStatsToggleBtn, 0.88)
+		controller:SetLiveStats(not showLiveStats, true)
+		notify("Live Stats: " .. (showLiveStats and "ON" or "OFF"))
 	end)
 
 	resetSizeBtn.MouseButton1Click:Connect(function()
@@ -1765,16 +2006,48 @@ function SimpleAutoGui.new(options)
 	end))
 
 	local lightPhase = 0
+	local statsAccum = 0
+	local frameCount = 0
 	track(RunService.RenderStepped:Connect(function(dt)
 		if not gui.Parent then return end
-		if not sideLightsEnabled or isMinimized or not root.Visible then return end
-		lightPhase = (lightPhase + dt * 95) % 360
-		borderLightGrad.Rotation = lightPhase
+
+		statsAccum += dt
+		frameCount += 1
+		if statsAccum >= 0.5 then
+			local fps = math.clamp(math.floor((frameCount / statsAccum) + 0.5), 1, 999)
+			local ping = getPingMs()
+			local pingText = ping and (tostring(ping) .. "ms") or "--ms"
+			liveStatsLabel.Text = ("FPS: %d | Ping: %s | %s"):format(fps, pingText, formatDuration(os.clock() - startClock))
+			statsAccum = 0
+			frameCount = 0
+		end
+
+		if not root.Visible or isMinimized then return end
 
 		local wave = (math.sin(os.clock() * 3.4) + 1) * 0.5
-		leftSideLight.BackgroundTransparency = 0.65 - wave * 0.52
-		rightSideLight.BackgroundTransparency = 0.25 + wave * 0.52
-		accentBar.BackgroundTransparency = 0.25 - wave * 0.25
+		if state then
+			liveDot.BackgroundTransparency = 0.1 + wave * 0.65
+		else
+			liveDot.BackgroundTransparency = 0.25
+		end
+
+		for _, entry in ipairs(activeGlowStrips) do
+			if entry.strip and entry.strip.Parent then
+				if entry.getActive() then
+					entry.strip.BackgroundTransparency = 0.08 + wave * 0.42
+				else
+					entry.strip.BackgroundTransparency = 1
+				end
+			end
+		end
+
+		if sideLightsEnabled then
+			lightPhase = (lightPhase + dt * 95) % 360
+			borderLightGrad.Rotation = lightPhase
+			leftSideLight.BackgroundTransparency = 0.65 - wave * 0.52
+			rightSideLight.BackgroundTransparency = 0.25 + wave * 0.52
+			accentBar.BackgroundTransparency = 0.25 - wave * 0.25
+		end
 	end))
 
 	local initialTheme = (savedData and savedData.Theme) or options.Theme
