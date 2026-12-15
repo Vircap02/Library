@@ -9,9 +9,10 @@ function Library.new(opsi)
 opsi = opsi or {}
 local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.0"
 local NAMA = "Panel3D"
--- Arimo (mirip Arial) dipakai kalau file Tahoma tidak ada
-local FONT_JUDUL = Enum.Font.ArimoBold
-local FONT_ISI = Enum.Font.Arimo
+-- Gotham: tajam di ukuran kecil dan cocok untuk panel modern
+-- Alternatif: BuilderSansBold + BuilderSansMedium, atau Nunito (lebih bulat)
+local FONT_JUDUL = Enum.Font.GothamBold
+local FONT_ISI = Enum.Font.GothamMedium
 local resetSkala -- diisi di bagian pegangan ukuran
 local L, T, TH = 260, 476, 52
 local lebar, tinggi = L, T -- ukuran saat ini
@@ -57,6 +58,7 @@ end
 local function label(induk, teks, ukuran, posisi, warna, besar, font)
 	return buat("TextLabel", {
 		Text = teks, Size = ukuran, Position = posisi, TextColor3 = warna,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextSize = besar, Font = font or FONT_ISI,
 		BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left,
 	}, induk)
@@ -363,6 +365,12 @@ end
 
 local status = label(badan, "RightShift: sembunyikan panel", UDim2.new(1, -24, 0, 24),
 	UDim2.new(0, 12, 1, -84), C.redup, 11)
+status.Size = UDim2.new(1, -24, 0, 20)
+status.Position = UDim2.new(0, 12, 1, -82)
+status.BackgroundTransparency, status.BackgroundColor3 = 0.35, C.latar
+status.TextColor3 = Color3.fromRGB(205, 210, 222)
+sudut(status, 6)
+buat("UIPadding", {PaddingLeft = UDim.new(0, 8)}, status)
 
 -- Footer profil pemain
 local pemain = Players.LocalPlayer
@@ -576,21 +584,33 @@ end
 function E.Label(hal, teks)
 	urutan += 1
 	local l = buat("TextLabel", {
-		Size = UDim2.new(1, -8, 0, 20), AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1, Text = teks, TextColor3 = C.redup, TextSize = 12,
-		Font = FONT_ISI, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = urutan,
+		Size = UDim2.new(1, -8, 0, 26), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.latar, BackgroundTransparency = 0.35,
+		Text = teks, TextColor3 = Color3.fromRGB(205, 210, 222), TextSize = 12,
+		Font = FONT_ISI, TextWrapped = true, TextTruncate = Enum.TextTruncate.None,
+		TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = urutan,
 	}, hal)
+	sudut(l, 8)
+	buat("UIPadding", {
+		PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+		PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
+	}, l)
 	return {Set = function(_, t) l.Text = t end}
 end
 
 function E.Bagian(hal, teks)
 	urutan += 1
 	local f = buat("Frame", {
-		Size = UDim2.new(1, -8, 0, 24), BackgroundTransparency = 1, LayoutOrder = urutan,
+		Size = UDim2.new(1, -8, 0, 26), BackgroundTransparency = 1, LayoutOrder = urutan,
 	}, hal)
-	label(f, string.upper(teks), UDim2.new(1, 0, 1, -4), UDim2.fromOffset(2, 0), C.aksen, 12, FONT_JUDUL)
-	buat("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -3), BackgroundColor3 = C.garis}, f)
+	buat("Frame", {Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = C.garis}, f)
+	local t = label(f, string.upper(teks), UDim2.new(0, 0, 0, 20), UDim2.fromOffset(0, 3),
+		Color3.fromRGB(150, 190, 255), 11, FONT_JUDUL)
+	t.AutomaticSize = Enum.AutomaticSize.X
+	t.TextTruncate = Enum.TextTruncate.None
+	t.BackgroundTransparency, t.BackgroundColor3 = 0.2, C.latar
+	sudut(t, 6)
+	buat("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, t)
 end
 
 function E.Kotak(hal, teks, aksi, awal, petunjuk)
@@ -865,9 +885,6 @@ local function terapkanTampilan()
 			if (latarGambar.Visible or latarGradasi.Visible) and adalahKartu[o] then asli = math.max(asli, 0.35) end
 			local k = (o.BackgroundColor3 == C.tepi) and math.min(1, pudar * 3) or pudar
 			o.BackgroundTransparency = asli + (1 - asli) * k
-			if o:IsA("TextLabel") or o:IsA("TextButton") then
-				o.TextStrokeTransparency = (latarGambar.Visible or latarGradasi.Visible or pudar > 0) and 0.45 or 1
-			end
 		end
 	end
 end
