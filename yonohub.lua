@@ -213,7 +213,7 @@ function SimpleAutoGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
-	local footerText = options.FooterText or options.Watermark or "SimpleAutoGui • YonoHub"
+	local footerText = options.FooterText or options.Watermark or "YonoGGamingHub"
 	local showFooter = options.ShowFooter ~= false and tostring(footerText) ~= ""
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
