@@ -103,7 +103,6 @@ local function bounceButton(btn, downScale)
 	tween(scaleInst, { Scale = 1 }, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 end
 
--- === SAVE / LOAD SETTINGS (FILE EXECUTOR + FALLBACK MEMORY) ===
 local function getEnvTable()
 	if type(getgenv) == "function" then
 		local ok, env = pcall(getgenv)
@@ -214,8 +213,8 @@ function SimpleAutoGui.new(options)
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	local mainContentHeight = 46 -- AutoPlayRow awal
-	local settingContentHeight = 82 + 6 + 38 + 6 + 38 -- ThemeCard + gap + OpacityCard + gap + MiscCard
+	local mainContentHeight = 46
+	local settingContentHeight = 82 + 6 + 38 + 6 + 38
 	local activeTabIndex = 1
 	local manualResizeActive = false
 
@@ -235,13 +234,6 @@ function SimpleAutoGui.new(options)
 	currentExpandedHeight = math.clamp(currentExpandedHeight, minExpandedHeight, maxExpandedHeight)
 
 	local isMinimized = false
-
-	local function syncPanelHeight(forceFit)
-		if autoFitHeight and (forceFit or not manualResizeActive) then
-			currentExpandedHeight = computeFittedHeight()
-		end
-		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
-	end
 
 	local root = Instance.new("Frame")
 	root.Name = "RootPanel"
@@ -289,7 +281,7 @@ function SimpleAutoGui.new(options)
 	headerBar.BackgroundColor3 = DefaultTheme.HeaderBg
 	headerBar.BorderSizePixel = 0
 	headerBar.Active = true
-	headerBar.ZIndex = 3
+	headerBar.ZIndex = 4
 	headerBar.Parent = frame
 	addCorner(headerBar, 12)
 
@@ -298,7 +290,7 @@ function SimpleAutoGui.new(options)
 	headerFix.Position = UDim2.new(0, 0, 1, -12)
 	headerFix.BackgroundColor3 = DefaultTheme.HeaderBg
 	headerFix.BorderSizePixel = 0
-	headerFix.ZIndex = 3
+	headerFix.ZIndex = 4
 	headerFix.Parent = headerBar
 
 	local accentBar = Instance.new("Frame")
@@ -306,7 +298,7 @@ function SimpleAutoGui.new(options)
 	accentBar.Position = UDim2.fromOffset(12, 12)
 	accentBar.BackgroundColor3 = DefaultTheme.Accent
 	accentBar.BorderSizePixel = 0
-	accentBar.ZIndex = 4
+	accentBar.ZIndex = 5
 	accentBar.Parent = headerBar
 	addCorner(accentBar, 2)
 
@@ -319,7 +311,7 @@ function SimpleAutoGui.new(options)
 	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 	titleLabel.Font = Enum.Font.GothamBold
 	titleLabel.TextSize = 13
-	titleLabel.ZIndex = 4
+	titleLabel.ZIndex = 5
 	titleLabel.Parent = headerBar
 
 	local statusLabel = Instance.new("TextLabel")
@@ -331,7 +323,7 @@ function SimpleAutoGui.new(options)
 	statusLabel.TextXAlignment = Enum.TextXAlignment.Left
 	statusLabel.Font = Enum.Font.Gotham
 	statusLabel.TextSize = 10
-	statusLabel.ZIndex = 4
+	statusLabel.ZIndex = 5
 	statusLabel.Parent = headerBar
 
 	local minimizeBtn = Instance.new("TextButton")
@@ -343,7 +335,7 @@ function SimpleAutoGui.new(options)
 	minimizeBtn.Font = Enum.Font.GothamBold
 	minimizeBtn.TextSize = 16
 	minimizeBtn.AutoButtonColor = true
-	minimizeBtn.ZIndex = 5
+	minimizeBtn.ZIndex = 6
 	minimizeBtn.Parent = headerBar
 	addCorner(minimizeBtn, 7)
 	addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
@@ -354,7 +346,8 @@ function SimpleAutoGui.new(options)
 	content.Size = UDim2.new(1, 0, 1, -headerHeight)
 	content.Position = UDim2.fromOffset(0, headerHeight)
 	content.BackgroundTransparency = 1
-	content.ZIndex = 2
+	content.ClipsDescendants = true
+	content.ZIndex = 3
 	content.Parent = frame
 
 	local padding = Instance.new("UIPadding")
@@ -370,7 +363,7 @@ function SimpleAutoGui.new(options)
 	tabBar.Size = UDim2.new(1, 0, 0, tabBarHeight)
 	tabBar.Position = UDim2.new()
 	tabBar.BackgroundTransparency = 1
-	tabBar.ZIndex = 3
+	tabBar.ZIndex = 4
 	tabBar.Parent = content
 
 	local tabLayout = Instance.new("UIListLayout")
@@ -391,7 +384,7 @@ function SimpleAutoGui.new(options)
 		b.TextSize = 11
 		b.BorderSizePixel = 0
 		b.AutoButtonColor = false
-		b.ZIndex = 3
+		b.ZIndex = 5
 		b.Parent = tabBar
 		addCorner(b, 7)
 		addStroke(b, DefaultTheme.Stroke, 1)
@@ -403,7 +396,6 @@ function SimpleAutoGui.new(options)
 
 	local pageOffsetBottom = tabBarHeight + 6 + (showProfile and (profileHeight + 4) or 0)
 
-	-- Halaman Tab 1 (Main)
 	local mainPage = Instance.new("ScrollingFrame")
 	mainPage.Name = "MainPage"
 	mainPage.Size = UDim2.new(1, 0, 1, -pageOffsetBottom)
@@ -413,10 +405,9 @@ function SimpleAutoGui.new(options)
 	mainPage.ScrollBarThickness = 3
 	mainPage.CanvasSize = UDim2.new(0, 0, 0, 0)
 	mainPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	mainPage.ZIndex = 3
+	mainPage.ZIndex = 4
 	mainPage.Parent = content
 
-	-- Halaman Tab 2 (Setting)
 	local settingPage = Instance.new("ScrollingFrame")
 	settingPage.Name = "SettingPage"
 	settingPage.Size = UDim2.new(1, 0, 1, -pageOffsetBottom)
@@ -427,7 +418,7 @@ function SimpleAutoGui.new(options)
 	settingPage.CanvasSize = UDim2.new(0, 0, 0, 0)
 	settingPage.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	settingPage.Visible = false
-	settingPage.ZIndex = 3
+	settingPage.ZIndex = 4
 	settingPage.Parent = content
 
 	local settingList = Instance.new("UIListLayout")
@@ -444,7 +435,7 @@ function SimpleAutoGui.new(options)
 	row.BackgroundColor3 = DefaultTheme.RowBg
 	row.BorderSizePixel = 0
 	row.ClipsDescendants = true
-	row.ZIndex = 3
+	row.ZIndex = 4
 	row.Parent = mainPage
 	addCorner(row, 9)
 	addStroke(row, DefaultTheme.Stroke, 1)
@@ -458,7 +449,7 @@ function SimpleAutoGui.new(options)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Font = Enum.Font.GothamSemibold
 	label.TextSize = 13
-	label.ZIndex = 4
+	label.ZIndex = 5
 	label.Parent = row
 
 	local btn = Instance.new("TextButton")
@@ -468,7 +459,7 @@ function SimpleAutoGui.new(options)
 	btn.Font = Enum.Font.GothamBold
 	btn.TextSize = 11
 	btn.AutoButtonColor = true
-	btn.ZIndex = 5
+	btn.ZIndex = 6
 	btn.Parent = row
 	addCorner(btn, 7)
 	local btnStroke = addStroke(btn, initialState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
@@ -480,7 +471,7 @@ function SimpleAutoGui.new(options)
 	themeCard.Size = UDim2.new(1, 0, 0, 82)
 	themeCard.BackgroundColor3 = DefaultTheme.RowBg
 	themeCard.BorderSizePixel = 0
-	themeCard.ZIndex = 3
+	themeCard.ZIndex = 4
 	themeCard.Parent = settingPage
 	addCorner(themeCard, 9)
 	addStroke(themeCard, DefaultTheme.Stroke, 1)
@@ -494,7 +485,7 @@ function SimpleAutoGui.new(options)
 	themeTitle.TextXAlignment = Enum.TextXAlignment.Left
 	themeTitle.Font = Enum.Font.GothamBold
 	themeTitle.TextSize = 12
-	themeTitle.ZIndex = 4
+	themeTitle.ZIndex = 5
 	themeTitle.Parent = themeCard
 
 	local activeThemeBadge = Instance.new("TextLabel")
@@ -506,7 +497,7 @@ function SimpleAutoGui.new(options)
 	activeThemeBadge.TextXAlignment = Enum.TextXAlignment.Left
 	activeThemeBadge.Font = Enum.Font.Gotham
 	activeThemeBadge.TextSize = 10
-	activeThemeBadge.ZIndex = 4
+	activeThemeBadge.ZIndex = 5
 	activeThemeBadge.Parent = themeCard
 
 	local nextThemeBtn = Instance.new("TextButton")
@@ -520,7 +511,7 @@ function SimpleAutoGui.new(options)
 	nextThemeBtn.TextSize = 10
 	nextThemeBtn.BorderSizePixel = 0
 	nextThemeBtn.AutoButtonColor = true
-	nextThemeBtn.ZIndex = 4
+	nextThemeBtn.ZIndex = 5
 	nextThemeBtn.Parent = themeCard
 	addCorner(nextThemeBtn, 6)
 
@@ -529,7 +520,7 @@ function SimpleAutoGui.new(options)
 	themeChips.Size = UDim2.new(1, -16, 0, 38)
 	themeChips.Position = UDim2.fromOffset(8, 40)
 	themeChips.BackgroundTransparency = 1
-	themeChips.ZIndex = 4
+	themeChips.ZIndex = 5
 	themeChips.Parent = themeCard
 
 	local chipGrid = Instance.new("UIGridLayout")
@@ -551,21 +542,20 @@ function SimpleAutoGui.new(options)
 		cBtn.TextSize = 10
 		cBtn.BorderSizePixel = 0
 		cBtn.AutoButtonColor = false
-		cBtn.ZIndex = 5
+		cBtn.ZIndex = 6
 		cBtn.Parent = themeChips
 		addCorner(cBtn, 5)
 		addStroke(cBtn, DefaultTheme.Stroke, 1)
 		chipButtons[tName] = cBtn
 	end
 
-	-- Transparansi Panel di Tab Setting
 	local opacityCard = Instance.new("Frame")
 	opacityCard.Name = "OpacityCard"
 	opacityCard.LayoutOrder = 2
 	opacityCard.Size = UDim2.new(1, 0, 0, 38)
 	opacityCard.BackgroundColor3 = DefaultTheme.RowBg
 	opacityCard.BorderSizePixel = 0
-	opacityCard.ZIndex = 3
+	opacityCard.ZIndex = 4
 	opacityCard.Parent = settingPage
 	addCorner(opacityCard, 8)
 	addStroke(opacityCard, DefaultTheme.Stroke, 1)
@@ -579,7 +569,7 @@ function SimpleAutoGui.new(options)
 	opacityLabel.TextXAlignment = Enum.TextXAlignment.Left
 	opacityLabel.Font = Enum.Font.Gotham
 	opacityLabel.TextSize = 10
-	opacityLabel.ZIndex = 4
+	opacityLabel.ZIndex = 5
 	opacityLabel.Parent = opacityCard
 
 	local opacityTrack = Instance.new("Frame")
@@ -587,7 +577,7 @@ function SimpleAutoGui.new(options)
 	opacityTrack.Position = UDim2.fromOffset(8, 25)
 	opacityTrack.BackgroundColor3 = DefaultTheme.Stroke
 	opacityTrack.BorderSizePixel = 0
-	opacityTrack.ZIndex = 4
+	opacityTrack.ZIndex = 5
 	opacityTrack.Parent = opacityCard
 	addCorner(opacityTrack, 3)
 
@@ -595,18 +585,17 @@ function SimpleAutoGui.new(options)
 	opacityFill.Size = UDim2.fromScale(0, 1)
 	opacityFill.BackgroundColor3 = DefaultTheme.Accent
 	opacityFill.BorderSizePixel = 0
-	opacityFill.ZIndex = 5
+	opacityFill.ZIndex = 6
 	opacityFill.Parent = opacityTrack
 	addCorner(opacityFill, 3)
 
-	-- Baris Toggle Toast & Floating Button di Tab Setting
 	local miscCard = Instance.new("Frame")
 	miscCard.Name = "MiscCard"
 	miscCard.LayoutOrder = 3
 	miscCard.Size = UDim2.new(1, 0, 0, 38)
 	miscCard.BackgroundColor3 = DefaultTheme.RowBg
 	miscCard.BorderSizePixel = 0
-	miscCard.ZIndex = 3
+	miscCard.ZIndex = 4
 	miscCard.Parent = settingPage
 	addCorner(miscCard, 8)
 	addStroke(miscCard, DefaultTheme.Stroke, 1)
@@ -621,7 +610,7 @@ function SimpleAutoGui.new(options)
 	toastToggleBtn.Font = Enum.Font.GothamBold
 	toastToggleBtn.TextSize = 10
 	toastToggleBtn.BorderSizePixel = 0
-	toastToggleBtn.ZIndex = 4
+	toastToggleBtn.ZIndex = 5
 	toastToggleBtn.Parent = miscCard
 	addCorner(toastToggleBtn, 6)
 	addStroke(toastToggleBtn, DefaultTheme.Stroke, 1)
@@ -637,7 +626,7 @@ function SimpleAutoGui.new(options)
 	floatToggleBtn.Font = Enum.Font.GothamBold
 	floatToggleBtn.TextSize = 10
 	floatToggleBtn.BorderSizePixel = 0
-	floatToggleBtn.ZIndex = 4
+	floatToggleBtn.ZIndex = 5
 	floatToggleBtn.Parent = miscCard
 	addCorner(floatToggleBtn, 6)
 	addStroke(floatToggleBtn, DefaultTheme.Stroke, 1)
@@ -651,7 +640,7 @@ function SimpleAutoGui.new(options)
 		profileCard.Position = UDim2.new(0, 0, 1, -40)
 		profileCard.BackgroundColor3 = DefaultTheme.RowBg
 		profileCard.BorderSizePixel = 0
-		profileCard.ZIndex = 3
+		profileCard.ZIndex = 4
 		profileCard.Parent = content
 		addCorner(profileCard, 8)
 		addStroke(profileCard, DefaultTheme.Stroke, 1)
@@ -663,7 +652,7 @@ function SimpleAutoGui.new(options)
 		avatarImg.BackgroundColor3 = DefaultTheme.HeaderBg
 		avatarImg.BorderSizePixel = 0
 		avatarImg.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(player.UserId)
-		avatarImg.ZIndex = 4
+		avatarImg.ZIndex = 5
 		avatarImg.Parent = profileCard
 		addCorner(avatarImg, 14)
 		avatarStroke = addStroke(avatarImg, DefaultTheme.Accent, 1.2)
@@ -679,7 +668,7 @@ function SimpleAutoGui.new(options)
 		dispName.TextTruncate = Enum.TextTruncate.AtEnd
 		dispName.Font = Enum.Font.GothamBold
 		dispName.TextSize = 11
-		dispName.ZIndex = 4
+		dispName.ZIndex = 5
 		dispName.Parent = profileCard
 
 		local idLabel = Instance.new("TextLabel")
@@ -693,12 +682,12 @@ function SimpleAutoGui.new(options)
 		idLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		idLabel.Font = Enum.Font.Gotham
 		idLabel.TextSize = 10
-		idLabel.ZIndex = 4
+		idLabel.ZIndex = 5
 		idLabel.Parent = profileCard
 	end
 
 	-- === HANDLE RESIZE DI SISI KANAN, ATAS, DAN BAWAH ===
-	local function makeResizeHandle(name, size, pos, zIdx)
+	local function makeResizeHandle(name, size, pos)
 		local h = Instance.new("TextButton")
 		h.Name = name
 		h.Text = ""
@@ -708,11 +697,13 @@ function SimpleAutoGui.new(options)
 		h.BackgroundColor3 = DefaultTheme.Accent
 		h.BackgroundTransparency = 1
 		h.BorderSizePixel = 0
-		h.ZIndex = zIdx or 8
+		h.ZIndex = 2
 		h.Parent = frame
 
 		h.MouseEnter:Connect(function()
-			tween(h, { BackgroundTransparency = 0.55 }, 0.12)
+			if not isMinimized then
+				tween(h, { BackgroundTransparency = 0.55 }, 0.12)
+			end
 		end)
 		h.MouseLeave:Connect(function()
 			tween(h, { BackgroundTransparency = 1 }, 0.12)
@@ -720,21 +711,49 @@ function SimpleAutoGui.new(options)
 		return h
 	end
 
-	local rightHandle = makeResizeHandle("ResizeRight", UDim2.new(0, 7, 1, -24), UDim2.new(1, -7, 0, 12), 8)
-	local topHandle = makeResizeHandle("ResizeTop", UDim2.new(1, -44, 0, 5), UDim2.new(0, 8, 0, 0), 8)
-	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 7), UDim2.new(0, 12, 1, -7), 8)
+	local rightHandle = makeResizeHandle("ResizeRight", UDim2.new(0, 6, 1, -headerHeight - 10), UDim2.new(1, -6, 0, headerHeight + 4))
+	local topHandle = makeResizeHandle("ResizeTop", UDim2.new(1, -50, 0, 4), UDim2.new(0, 10, 0, 0))
+	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 6), UDim2.new(0, 12, 1, -6))
 
-	minimizeBtn.MouseButton1Click:Connect(function()
-		bounceButton(minimizeBtn, 0.86)
-		isMinimized = not isMinimized
+	local function applyMinimizeState()
 		content.Visible = not isMinimized
 		headerFix.Visible = not isMinimized
+		rightHandle.Visible = not isMinimized
+		topHandle.Visible = not isMinimized
 		bottomHandle.Visible = not isMinimized
+		panelStroke.Enabled = not isMinimized
 		for _, sh in ipairs(shadows) do
 			sh.Visible = not isMinimized
 		end
 		minimizeBtn.Text = isMinimized and "+" or "-"
-		syncPanelHeight(false)
+		if isMinimized then
+			root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+			frame.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
+		else
+			if autoFitHeight and not manualResizeActive then
+				currentExpandedHeight = computeFittedHeight()
+			end
+			root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
+			frame.Size = UDim2.fromScale(1, 1)
+		end
+	end
+
+	local function syncPanelHeight(forceFit)
+		if isMinimized then
+			applyMinimizeState()
+			return
+		end
+		if autoFitHeight and (forceFit or not manualResizeActive) then
+			currentExpandedHeight = computeFittedHeight()
+		end
+		root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
+		frame.Size = UDim2.fromScale(1, 1)
+	end
+
+	minimizeBtn.MouseButton1Click:Connect(function()
+		bounceButton(minimizeBtn, 0.86)
+		isMinimized = not isMinimized
+		applyMinimizeState()
 	end)
 
 	-- Ripple & Toast
@@ -749,7 +768,7 @@ function SimpleAutoGui.new(options)
 		ripple.BackgroundColor3 = accentBar.BackgroundColor3
 		ripple.BackgroundTransparency = 0.55
 		ripple.BorderSizePixel = 0
-		ripple.ZIndex = 2
+		ripple.ZIndex = 3
 		ripple.Parent = targetRow
 		addCorner(ripple, 200)
 
@@ -825,7 +844,7 @@ function SimpleAutoGui.new(options)
 		end
 
 		if actionBtn then
-			actionBtn.Activated:Connect(function()
+			actionBtn.MouseButton1Click:Connect(function()
 				fire(nil)
 			end)
 		end
@@ -959,7 +978,7 @@ function SimpleAutoGui.new(options)
 				manualResizeActive = true
 			end
 		end
-		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
+		syncPanelHeight(false)
 	end
 
 	function controller:FitToContent()
@@ -1085,7 +1104,7 @@ function SimpleAutoGui.new(options)
 		tRow.BackgroundColor3 = row.BackgroundColor3
 		tRow.BorderSizePixel = 0
 		tRow.ClipsDescendants = true
-		tRow.ZIndex = 3
+		tRow.ZIndex = 4
 		tRow.Parent = targetParent
 		addCorner(tRow, 9)
 		addStroke(tRow, DefaultTheme.Stroke, 1)
@@ -1100,7 +1119,7 @@ function SimpleAutoGui.new(options)
 		tLabel.TextXAlignment = Enum.TextXAlignment.Left
 		tLabel.Font = Enum.Font.GothamSemibold
 		tLabel.TextSize = 12
-		tLabel.ZIndex = 4
+		tLabel.ZIndex = 5
 		tLabel.Parent = tRow
 
 		local tBtn = Instance.new("TextButton")
@@ -1110,7 +1129,7 @@ function SimpleAutoGui.new(options)
 		tBtn.Font = Enum.Font.GothamBold
 		tBtn.TextSize = 11
 		tBtn.AutoButtonColor = true
-		tBtn.ZIndex = 5
+		tBtn.ZIndex = 6
 		tBtn.Parent = tRow
 		addCorner(tBtn, 7)
 		local tStroke = addStroke(tBtn, currentToggleState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
@@ -1168,7 +1187,7 @@ function SimpleAutoGui.new(options)
 		sRow.Position = UDim2.fromOffset(0, yPos)
 		sRow.BackgroundColor3 = row.BackgroundColor3
 		sRow.BorderSizePixel = 0
-		sRow.ZIndex = 3
+		sRow.ZIndex = 4
 		sRow.Parent = mainPage
 		addCorner(sRow, 8)
 		addStroke(sRow, DefaultTheme.Stroke, 1)
@@ -1183,7 +1202,7 @@ function SimpleAutoGui.new(options)
 		sLabel.TextXAlignment = Enum.TextXAlignment.Left
 		sLabel.Font = Enum.Font.Gotham
 		sLabel.TextSize = 11
-		sLabel.ZIndex = 4
+		sLabel.ZIndex = 5
 		sLabel.Parent = sRow
 
 		local trackBar = Instance.new("Frame")
@@ -1191,7 +1210,7 @@ function SimpleAutoGui.new(options)
 		trackBar.Position = UDim2.fromOffset(8, 23)
 		trackBar.BackgroundColor3 = DefaultTheme.Stroke
 		trackBar.BorderSizePixel = 0
-		trackBar.ZIndex = 4
+		trackBar.ZIndex = 5
 		trackBar.Parent = sRow
 		addCorner(trackBar, 3)
 
@@ -1200,7 +1219,7 @@ function SimpleAutoGui.new(options)
 		fillBar.Size = UDim2.fromScale(ratio, 1)
 		fillBar.BackgroundColor3 = accentBar.BackgroundColor3
 		fillBar.BorderSizePixel = 0
-		fillBar.ZIndex = 5
+		fillBar.ZIndex = 6
 		fillBar.Parent = trackBar
 		addCorner(fillBar, 3)
 		table.insert(sliderFills, fillBar)
@@ -1221,11 +1240,6 @@ function SimpleAutoGui.new(options)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				draggingSlider = input
 				applyX(input.Position.X)
-				input.Changed:Connect(function()
-					if input.UserInputState == Enum.UserInputState.End and draggingSlider == input then
-						draggingSlider = nil
-					end
-				end)
 			end
 		end)
 
@@ -1233,6 +1247,12 @@ function SimpleAutoGui.new(options)
 			if not draggingSlider then return end
 			if input == draggingSlider or (draggingSlider.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
 				applyX(input.Position.X)
+			end
+		end))
+
+		track(UIS.InputEnded:Connect(function(input)
+			if draggingSlider == input then
+				draggingSlider = nil
 			end
 		end))
 
@@ -1276,17 +1296,17 @@ function SimpleAutoGui.new(options)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			draggingOpacity = input
 			applyOpacityX(input.Position.X)
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End and draggingOpacity == input then
-					draggingOpacity = nil
-				end
-			end)
 		end
 	end)
 	track(UIS.InputChanged:Connect(function(input)
 		if not draggingOpacity then return end
 		if input == draggingOpacity or (draggingOpacity.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
 			applyOpacityX(input.Position.X)
+		end
+	end))
+	track(UIS.InputEnded:Connect(function(input)
+		if draggingOpacity == input then
+			draggingOpacity = nil
 		end
 	end))
 
@@ -1333,7 +1353,6 @@ function SimpleAutoGui.new(options)
 		end)
 	end
 
-	-- === TOGGLE UTAMA ANTI KE-GESER + BOUNCE ===
 	bindSafeTap(row, btn, function(xPos)
 		bounceButton(btn, 0.84)
 		spawnRipple(row, xPos)
@@ -1348,11 +1367,6 @@ function SimpleAutoGui.new(options)
 			dragging = input
 			dragStart = input.Position
 			startPos = root.Position
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End and dragging == input then
-					dragging = nil
-				end
-			end)
 		end
 	end)
 
@@ -1373,12 +1387,6 @@ function SimpleAutoGui.new(options)
 		startWidth = panelWidth
 		startHeight = currentExpandedHeight
 		startRootPos = root.Position
-		input.Changed:Connect(function()
-			if input.UserInputState == Enum.UserInputState.End and resizeInputObj == input then
-				resizeMode = nil
-				resizeInputObj = nil
-			end
-		end)
 	end
 
 	rightHandle.InputBegan:Connect(function(input)
@@ -1396,6 +1404,16 @@ function SimpleAutoGui.new(options)
 			beginResize("bottom", input)
 		end
 	end)
+
+	track(UIS.InputEnded:Connect(function(input)
+		if dragging == input then
+			dragging = nil
+		end
+		if resizeInputObj == input then
+			resizeMode = nil
+			resizeInputObj = nil
+		end
+	end))
 
 	track(UIS.InputChanged:Connect(function(input)
 		if resizeMode and resizeInputObj then
