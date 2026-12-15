@@ -317,7 +317,7 @@ function SimpleAutoGui.new(options)
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
 	local autoFitHeight = options.AutoFitHeight == true
 	local sideLightsEnabled = options.SideLights ~= false
-	-- Anti-AFK selalu aktif otomatis tanpa tombol toggle
+	-- Anti-AFK selalu aktif secara otomatis tanpa tombol toggle
 	local antiAfkEnabled = true
 	local lowGfxEnabled = options.LowGraphics == true
 	local currentFpsCap = tonumber(options.FpsCap) or 0
@@ -382,8 +382,8 @@ function SimpleAutoGui.new(options)
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	-- Tinggi konten tab Main: row Auto Play (46) + gap (6) + note Anti-AFK (26)
-	local mainContentHeight = 46 + 6 + 26
+	-- Tinggi konten awal Main hanya untuk Auto Play row (46px)
+	local mainContentHeight = 46
 	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
 	local manualResizeActive = false
@@ -822,7 +822,7 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	-- === ISI TAB 1: AUTO PLAY ROW + NOTE ANTI-AFK OTOMATIS ===
+	-- === ISI TAB 1: AUTO PLAY ROW (Anti-AFK otomatis aktif tanpa tombol) ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, -6, 0, 46)
@@ -861,41 +861,6 @@ function SimpleAutoGui.new(options)
 	label.Parent = row
 
 	local btn, btnStroke, btnLip = createSlim3DToggleButton(row, 64, 26, UDim2.new(1, -74, 0.5, -14))
-
-	local antiAfkNoteRow = Instance.new("Frame")
-	antiAfkNoteRow.Name = "AntiAfkNote"
-	antiAfkNoteRow.Size = UDim2.new(1, -6, 0, 26)
-	antiAfkNoteRow.Position = UDim2.fromOffset(0, 52)
-	antiAfkNoteRow.BackgroundColor3 = DefaultTheme.RowBg
-	antiAfkNoteRow.BorderSizePixel = 0
-	antiAfkNoteRow.ZIndex = 4
-	antiAfkNoteRow.Parent = mainPage
-	addCorner(antiAfkNoteRow, 8)
-	local antiAfkNoteStroke = addStroke(antiAfkNoteRow, lightenColor(DefaultTheme.Stroke, 0.2), 1.2)
-	table.insert(rowStrokesList, antiAfkNoteStroke)
-
-	local antiAfkNoteAccent = Instance.new("Frame")
-	antiAfkNoteAccent.Size = UDim2.new(0, 3, 1, -10)
-	antiAfkNoteAccent.Position = UDim2.fromOffset(4, 5)
-	antiAfkNoteAccent.BackgroundColor3 = DefaultTheme.Accent
-	antiAfkNoteAccent.BackgroundTransparency = 0.25
-	antiAfkNoteAccent.BorderSizePixel = 0
-	antiAfkNoteAccent.ZIndex = 5
-	antiAfkNoteAccent.Parent = antiAfkNoteRow
-	addCorner(antiAfkNoteAccent, 2)
-
-	local antiAfkNoteLabel = Instance.new("TextLabel")
-	antiAfkNoteLabel.Size = UDim2.new(1, -18, 1, 0)
-	antiAfkNoteLabel.Position = UDim2.fromOffset(12, 0)
-	antiAfkNoteLabel.BackgroundTransparency = 1
-	antiAfkNoteLabel.Text = "Note: Anti-AFK aktif otomatis"
-	antiAfkNoteLabel.TextColor3 = DefaultTheme.TextMuted
-	antiAfkNoteLabel.TextXAlignment = Enum.TextXAlignment.Left
-	antiAfkNoteLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	antiAfkNoteLabel.Font = Enum.Font.GothamMedium
-	antiAfkNoteLabel.TextSize = 10
-	antiAfkNoteLabel.ZIndex = 5
-	antiAfkNoteLabel.Parent = antiAfkNoteRow
 
 	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
@@ -1261,21 +1226,45 @@ function SimpleAutoGui.new(options)
 		idLabel.Parent = profileCard
 	end
 
-	local footerLabel
+	-- Footer bawah: "Yonohub" di pojok kiri bawah, "Anti AFK Active" di pojok kanan bawah
+	local footerFrame, footerLabel, antiAfkNoteLabel
 	if showFooter then
+		footerFrame = Instance.new("Frame")
+		footerFrame.Name = "FooterBar"
+		footerFrame.Size = UDim2.new(1, 0, 0, footerHeight)
+		footerFrame.Position = UDim2.new(0, 0, 1, -footerHeight)
+		footerFrame.BackgroundTransparency = 1
+		footerFrame.BorderSizePixel = 0
+		footerFrame.ZIndex = 5
+		footerFrame.Parent = content
+
 		footerLabel = Instance.new("TextLabel")
 		footerLabel.Name = "FooterWatermark"
-		footerLabel.Size = UDim2.new(1, 0, 0, footerHeight)
-		footerLabel.Position = UDim2.new(0, 0, 1, -footerHeight)
+		footerLabel.Size = UDim2.new(0.5, -4, 1, 0)
+		footerLabel.Position = UDim2.fromOffset(0, 0)
 		footerLabel.BackgroundTransparency = 1
-		footerLabel.Text = "Yonohub"
+		footerLabel.Text = footerText
 		footerLabel.TextColor3 = DefaultTheme.TextMuted
-		footerLabel.TextXAlignment = Enum.TextXAlignment.Center
+		footerLabel.TextXAlignment = Enum.TextXAlignment.Left
 		footerLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		footerLabel.Font = Enum.Font.GothamMedium
 		footerLabel.TextSize = 9
-		footerLabel.ZIndex = 5
-		footerLabel.Parent = content
+		footerLabel.ZIndex = 6
+		footerLabel.Parent = footerFrame
+
+		antiAfkNoteLabel = Instance.new("TextLabel")
+		antiAfkNoteLabel.Name = "AntiAfkStatusNote"
+		antiAfkNoteLabel.Size = UDim2.new(0.5, -4, 1, 0)
+		antiAfkNoteLabel.Position = UDim2.new(0.5, 4, 0, 0)
+		antiAfkNoteLabel.BackgroundTransparency = 1
+		antiAfkNoteLabel.Text = "Anti AFK Active"
+		antiAfkNoteLabel.TextColor3 = lightenColor(DefaultTheme.Accent, 0.35)
+		antiAfkNoteLabel.TextXAlignment = Enum.TextXAlignment.Right
+		antiAfkNoteLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		antiAfkNoteLabel.Font = Enum.Font.GothamBold
+		antiAfkNoteLabel.TextSize = 9
+		antiAfkNoteLabel.ZIndex = 6
+		antiAfkNoteLabel.Parent = footerFrame
 	end
 
 	local function makeResizeHandle(name, size, pos)
@@ -1319,7 +1308,9 @@ function SimpleAutoGui.new(options)
 		})
 		leftSideLight.BackgroundColor3 = currentAccentColor
 		rightSideLight.BackgroundColor3 = currentAccentColor
-		antiAfkNoteAccent.BackgroundColor3 = currentAccentColor
+		if antiAfkNoteLabel then
+			antiAfkNoteLabel.TextColor3 = lightenColor(currentAccentColor, 0.35)
+		end
 	end
 
 	local function applySideLightsVisibility()
@@ -1672,11 +1663,10 @@ function SimpleAutoGui.new(options)
 			statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
 		end
 
-		local anyActive = state or antiAfkEnabled
-		liveBadge.BackgroundColor3 = anyActive and currentAccentColor or frame.BackgroundColor3
-		liveBadgeStroke.Color = anyActive and lightenColor(currentAccentColor, 0.32) or (currentStrokeColor or DefaultTheme.Stroke)
-		liveDot.BackgroundColor3 = anyActive and lightenColor(currentAccentColor, 0.65) or DefaultTheme.TextMuted
-		liveBadgeText.Text = anyActive and "LIVE" or "IDLE"
+		liveBadge.BackgroundColor3 = state and currentAccentColor or frame.BackgroundColor3
+		liveBadgeStroke.Color = state and lightenColor(currentAccentColor, 0.32) or (currentStrokeColor or DefaultTheme.Stroke)
+		liveDot.BackgroundColor3 = state and lightenColor(currentAccentColor, 0.65) or DefaultTheme.TextMuted
+		liveBadgeText.Text = state and "LIVE" or "IDLE"
 	end
 
 	refreshVisual()
@@ -1704,7 +1694,9 @@ function SimpleAutoGui.new(options)
 		SettingPage = settingPage,
 		ThemePage = settingPage,
 		ProfileCard = profileCard,
+		FooterFrame = footerFrame,
 		FooterLabel = footerLabel,
+		AntiAfkNoteLabel = antiAfkNoteLabel,
 		Themes = ThemeOrder,
 	}
 
@@ -1725,14 +1717,9 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	function controller:SetAntiAFK(enabled)
-		antiAfkEnabled = enabled == true
-		antiAfkNoteLabel.Text = antiAfkEnabled and "Note: Anti-AFK aktif otomatis" or "Note: Anti-AFK nonaktif"
-		refreshVisual()
-	end
-
+	-- Anti-AFK selalu aktif secara otomatis
 	function controller:GetAntiAFK()
-		return antiAfkEnabled
+		return true
 	end
 
 	function controller:SetFpsCap(capValue, shouldSave)
@@ -1756,7 +1743,6 @@ function SimpleAutoGui.new(options)
 		footerText = tostring(newText or "Yonohub")
 		if footerLabel then
 			footerLabel.Text = footerText ~= "" and footerText or "Yonohub"
-			footerLabel.Visible = true
 		end
 	end
 
@@ -1851,7 +1837,6 @@ function SimpleAutoGui.new(options)
 		if themeData.RowBg then
 			currentRowBgColor = themeData.RowBg
 			row.BackgroundColor3 = themeData.RowBg
-			antiAfkNoteRow.BackgroundColor3 = themeData.RowBg
 			themeCard.BackgroundColor3 = themeData.RowBg
 			opacityCard.BackgroundColor3 = themeData.RowBg
 			miscCard.BackgroundColor3 = themeData.RowBg
@@ -1924,7 +1909,6 @@ function SimpleAutoGui.new(options)
 		headerBar.BackgroundTransparency = p
 		headerFix.BackgroundTransparency = p
 		row.BackgroundTransparency = math.max(p, row.BackgroundTransparency)
-		antiAfkNoteRow.BackgroundTransparency = math.max(p, antiAfkNoteRow.BackgroundTransparency)
 		themeCard.BackgroundTransparency = math.max(p, themeCard.BackgroundTransparency)
 		opacityCard.BackgroundTransparency = math.max(p, opacityCard.BackgroundTransparency)
 		miscCard.BackgroundTransparency = math.max(p, miscCard.BackgroundTransparency)
@@ -2313,6 +2297,7 @@ function SimpleAutoGui.new(options)
 		self:Destroy()
 	end
 
+	-- Anti-AFK selalu jalan otomatis selama GUI aktif
 	task.spawn(function()
 		while not isDestroyed do
 			task.wait(120)
@@ -2598,9 +2583,8 @@ function SimpleAutoGui.new(options)
 		if not root.Visible then return end
 
 		local wave = (math.sin(os.clock() * 3.4) + 1) * 0.5
-		local anyActive = state or antiAfkEnabled
 
-		if anyActive then
+		if state then
 			liveDot.BackgroundTransparency = 0.1 + wave * 0.65
 		else
 			liveDot.BackgroundTransparency = 0.25 + wave * 0.35
@@ -2609,9 +2593,9 @@ function SimpleAutoGui.new(options)
 		if isMinimized then
 			lightPhase = (lightPhase + dt * 110) % 360
 			borderLightGrad.Rotation = lightPhase
-			accentBar.BackgroundColor3 = anyActive and lightenColor(currentAccentColor, 0.32) or currentAccentColor
+			accentBar.BackgroundColor3 = state and lightenColor(currentAccentColor, 0.32) or currentAccentColor
 			accentBar.BackgroundTransparency = 0.1 + wave * 0.35
-			statusLabel.TextColor3 = anyActive and lightenColor(currentAccentColor, 0.32) or DefaultTheme.TextMuted
+			statusLabel.TextColor3 = state and lightenColor(currentAccentColor, 0.32) or DefaultTheme.TextMuted
 			return
 		end
 
