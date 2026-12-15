@@ -436,14 +436,6 @@ function SimpleAutoGui.new(options)
 	settingList.SortOrder = Enum.SortOrder.LayoutOrder
 	settingList.Parent = settingPage
 
-	minimizeBtn.MouseButton1Click:Connect(function()
-		bounceButton(minimizeBtn, 0.86)
-		isMinimized = not isMinimized
-		content.Visible = not isMinimized
-		minimizeBtn.Text = isMinimized and "+" or "-"
-		syncPanelHeight(false)
-	end)
-
 	-- === ISI TAB 1: AUTO PLAY ROW ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
@@ -731,6 +723,19 @@ function SimpleAutoGui.new(options)
 	local rightHandle = makeResizeHandle("ResizeRight", UDim2.new(0, 7, 1, -24), UDim2.new(1, -7, 0, 12), 8)
 	local topHandle = makeResizeHandle("ResizeTop", UDim2.new(1, -44, 0, 5), UDim2.new(0, 8, 0, 0), 8)
 	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 7), UDim2.new(0, 12, 1, -7), 8)
+
+	minimizeBtn.MouseButton1Click:Connect(function()
+		bounceButton(minimizeBtn, 0.86)
+		isMinimized = not isMinimized
+		content.Visible = not isMinimized
+		headerFix.Visible = not isMinimized
+		bottomHandle.Visible = not isMinimized
+		for _, sh in ipairs(shadows) do
+			sh.Visible = not isMinimized
+		end
+		minimizeBtn.Text = isMinimized and "+" or "-"
+		syncPanelHeight(false)
+	end)
 
 	-- Ripple & Toast
 	local function spawnRipple(targetRow, xPos)
