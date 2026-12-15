@@ -4,6 +4,7 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local Stats = game:GetService("Stats")
+local VirtualUser = game:GetService("VirtualUser")
 
 local SimpleAutoGui = {}
 SimpleAutoGui.__index = SimpleAutoGui
@@ -62,6 +63,7 @@ local ColorThemes = {
 }
 
 local ThemeOrder = { "Default", "Aurora", "Senja", "Lautan", "Neon" }
+local FpsPresets = { 60, 120, 240, 0 } -- 0 = Uncap
 
 local function safeCall(fn, ...)
 	if type(fn) ~= "function" then return end
@@ -134,6 +136,19 @@ local function getPingMs()
 	return nil
 end
 
+local function applyFpsCap(capValue)
+	local num = tonumber(capValue) or 0
+	local target = (num <= 0) and 0 or math.clamp(num, 15, 999)
+	local applied = false
+	if type(setfpscap) == "function" then
+		local ok = pcall(setfpscap, target)
+		if ok then
+			applied = true
+		end
+	end
+	return applied, target
+end
+
 local function getEnvTable()
 	if type(getgenv) == "function" then
 		local ok, env = pcall(getgenv)
@@ -198,6 +213,8 @@ function SimpleAutoGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
+	local footerText = options.FooterText or options.Watermark or "SimpleAutoGui • YonoHub"
+	local showFooter = options.ShowFooter ~= false and tostring(footerText) ~= ""
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
@@ -206,6 +223,9 @@ function SimpleAutoGui.new(options)
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
 	local autoFitHeight = options.AutoFitHeight ~= false
 	local sideLightsEnabled = options.SideLights ~= false
+	local antiAfkEnabled = options.AntiAFK == true
+	local lowGfxEnabled = options.LowGraphics == true
+	local currentFpsCap = tonumber(options.FpsCap) or 0
 
 	local savedData = saveThemeEnabled and loadSavedSettings(saveKey) or nil
 	if savedData then
@@ -220,6 +240,15 @@ function SimpleAutoGui.new(options)
 		end
 		if type(savedData.ShowLiveStats) == "boolean" then
 			showLiveStats = savedData.ShowLiveStats
+		end
+		if type(savedData.AntiAFK) == "boolean" then
+			antiAfkEnabled = savedData.AntiAFK
+		end
+		if type(savedData.LowGraphics) == "boolean" then
+			lowGfxEnabled = savedData.LowGraphics
+		end
+		if type(savedData.FpsCap) == "number" then
+			currentFpsCap = savedData.FpsCap
 		end
 	end
 
@@ -240,28 +269,34 @@ function SimpleAutoGui.new(options)
 		return conn
 	end
 
+	local isDestroyed = false
 	local startClock = os.clock()
 	local minWidth = 240
 	local maxWidth = 560
 	local minExpandedHeight = options.MinHeight or 185
-	local maxExpandedHeight = options.MaxHeight or 640
+	local maxExpandedHeight = options.MaxHeight or 660
 
 	local panelWidth = math.clamp(options.Width or 264, minWidth, maxWidth)
 	local headerHeight = 42
 	local tabBarHeight = 28
 	local liveBarHeight = 20
+	local footerHeight = showFooter and 18 or 0
 	local contentPadTop = 8
 	local contentPadBottom = 8
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	local mainContentHeight = 46
-	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32
+	local mainContentHeight = 46 + 6 + 42 -- AutoPlayRow + AntiAfkRow
+	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
 	local manualResizeActive = false
 
 	local function getLiveBarSpace()
 		return showLiveStats and (liveBarHeight + 5) or 0
+	end
+
+	local function getFooterSpace()
+		return showFooter and (footerHeight + 4) or 0
 	end
 
 	local function computeFittedHeight()
@@ -273,6 +308,7 @@ function SimpleAutoGui.new(options)
 			+ 6
 			+ activePageHeight
 			+ profileHeight
+			+ getFooterSpace()
 			+ contentPadBottom
 		return math.clamp(total, minExpandedHeight, maxExpandedHeight)
 	end
@@ -304,7 +340,6 @@ function SimpleAutoGui.new(options)
 		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
 		local s = uiScale.Scale > 0 and uiScale.Scale or 1
 		local w = root.Size.X.Offset * s
-		local h = root.Size.Y.Offset * s
 		local absX = root.Position.X.Scale * vp.X + root.Position.X.Offset
 		local absY = root.Position.Y.Scale * vp.Y + root.Position.Y.Offset
 		local clampedX = math.clamp(absX, -w + 48, math.max(0, vp.X - 48))
@@ -382,7 +417,6 @@ function SimpleAutoGui.new(options)
 	rightSideLight.Parent = frame
 	addCorner(rightSideLight, 2)
 
-	-- Header Bar (42px)
 	local headerBar = Instance.new("Frame")
 	headerBar.Name = "Header"
 	headerBar.Size = UDim2.new(1, 0, 0, headerHeight)
@@ -434,7 +468,6 @@ function SimpleAutoGui.new(options)
 	statusLabel.ZIndex = 5
 	statusLabel.Parent = headerBar
 
-	-- Badge Live di Header
 	local liveBadge = Instance.new("Frame")
 	liveBadge.Name = "LiveBadge"
 	liveBadge.Size = UDim2.fromOffset(42, 18)
@@ -497,7 +530,6 @@ function SimpleAutoGui.new(options)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = content
 
-	-- Bar Live Stats (FPS, Ping, Uptime) di atas TabBar
 	local liveStatsBar = Instance.new("Frame")
 	liveStatsBar.Name = "LiveStatsBar"
 	liveStatsBar.Size = UDim2.new(1, 0, 0, liveBarHeight)
@@ -560,7 +592,8 @@ function SimpleAutoGui.new(options)
 	local settingTabBtn = makeTabButton(settingTabName, 2)
 
 	local pageTopOffset = getLiveBarSpace() + tabBarHeight + 6
-	local pageOffsetBottom = pageTopOffset + (showProfile and (profileHeight + 4) or 0)
+	local pageBottomReserve = (showProfile and (profileHeight + 4) or 0) + getFooterSpace()
+	local pageOffsetBottom = pageTopOffset + pageBottomReserve
 
 	local mainPage = Instance.new("ScrollingFrame")
 	mainPage.Name = "MainPage"
@@ -593,7 +626,7 @@ function SimpleAutoGui.new(options)
 	settingList.SortOrder = Enum.SortOrder.LayoutOrder
 	settingList.Parent = settingPage
 
-	-- === ISI TAB 1: AUTO PLAY ROW + GLOW PULSE INDICATOR ===
+	-- === ISI TAB 1: AUTO PLAY ROW + ANTI-AFK ROW ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, 0, 0, 46)
@@ -640,6 +673,53 @@ function SimpleAutoGui.new(options)
 	btn.Parent = row
 	addCorner(btn, 7)
 	local btnStroke = addStroke(btn, initialState and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
+
+	-- Baris Anti-AFK bawaan di bawah Auto Play
+	local antiAfkRow = Instance.new("Frame")
+	antiAfkRow.Name = "AntiAfkRow"
+	antiAfkRow.Size = UDim2.new(1, 0, 0, 42)
+	antiAfkRow.Position = UDim2.fromOffset(0, 52)
+	antiAfkRow.BackgroundColor3 = DefaultTheme.RowBg
+	antiAfkRow.BorderSizePixel = 0
+	antiAfkRow.ClipsDescendants = true
+	antiAfkRow.ZIndex = 4
+	antiAfkRow.Parent = mainPage
+	addCorner(antiAfkRow, 9)
+	local antiAfkRowStroke = addStroke(antiAfkRow, DefaultTheme.Stroke, 1)
+
+	local antiAfkGlow = Instance.new("Frame")
+	antiAfkGlow.Size = UDim2.new(0, 3, 1, -10)
+	antiAfkGlow.Position = UDim2.fromOffset(4, 5)
+	antiAfkGlow.BackgroundColor3 = DefaultTheme.OnStroke
+	antiAfkGlow.BackgroundTransparency = antiAfkEnabled and 0.15 or 1
+	antiAfkGlow.BorderSizePixel = 0
+	antiAfkGlow.ZIndex = 5
+	antiAfkGlow.Parent = antiAfkRow
+	addCorner(antiAfkGlow, 2)
+
+	local antiAfkLabel = Instance.new("TextLabel")
+	antiAfkLabel.Size = UDim2.new(1, -94, 1, 0)
+	antiAfkLabel.Position = UDim2.fromOffset(13, 0)
+	antiAfkLabel.BackgroundTransparency = 1
+	antiAfkLabel.Text = "Anti-AFK (Keep Alive)"
+	antiAfkLabel.TextColor3 = DefaultTheme.TextMain
+	antiAfkLabel.TextXAlignment = Enum.TextXAlignment.Left
+	antiAfkLabel.Font = Enum.Font.GothamSemibold
+	antiAfkLabel.TextSize = 12
+	antiAfkLabel.ZIndex = 5
+	antiAfkLabel.Parent = antiAfkRow
+
+	local antiAfkBtn = Instance.new("TextButton")
+	antiAfkBtn.Size = UDim2.fromOffset(64, 26)
+	antiAfkBtn.Position = UDim2.new(1, -74, 0.5, -13)
+	antiAfkBtn.BorderSizePixel = 0
+	antiAfkBtn.Font = Enum.Font.GothamBold
+	antiAfkBtn.TextSize = 11
+	antiAfkBtn.AutoButtonColor = true
+	antiAfkBtn.ZIndex = 6
+	antiAfkBtn.Parent = antiAfkRow
+	addCorner(antiAfkBtn, 7)
+	local antiAfkBtnStroke = addStroke(antiAfkBtn, antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
 
 	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
@@ -849,9 +929,52 @@ function SimpleAutoGui.new(options)
 	addCorner(resetSizeBtn, 6)
 	addStroke(resetSizeBtn, DefaultTheme.Stroke, 1)
 
+	-- Baris FPS Cap & Low Graphics Mode Cepat
+	local gfxSettingCard = Instance.new("Frame")
+	gfxSettingCard.Name = "GfxSettingCard"
+	gfxSettingCard.LayoutOrder = 5
+	gfxSettingCard.Size = UDim2.new(1, 0, 0, 32)
+	gfxSettingCard.BackgroundColor3 = DefaultTheme.RowBg
+	gfxSettingCard.BorderSizePixel = 0
+	gfxSettingCard.ZIndex = 4
+	gfxSettingCard.Parent = settingPage
+	addCorner(gfxSettingCard, 8)
+	addStroke(gfxSettingCard, DefaultTheme.Stroke, 1)
+
+	local fpsCapBtn = Instance.new("TextButton")
+	fpsCapBtn.Name = "FpsCapBtn"
+	fpsCapBtn.Size = UDim2.new(0.5, -11, 0, 22)
+	fpsCapBtn.Position = UDim2.fromOffset(8, 5)
+	fpsCapBtn.BackgroundColor3 = DefaultTheme.HeaderBg
+	fpsCapBtn.Text = "FPS: " .. (currentFpsCap > 0 and tostring(currentFpsCap) or "Uncap")
+	fpsCapBtn.TextColor3 = DefaultTheme.TextMain
+	fpsCapBtn.Font = Enum.Font.GothamBold
+	fpsCapBtn.TextSize = 10
+	fpsCapBtn.BorderSizePixel = 0
+	fpsCapBtn.ZIndex = 5
+	fpsCapBtn.Parent = gfxSettingCard
+	addCorner(fpsCapBtn, 6)
+	addStroke(fpsCapBtn, DefaultTheme.Stroke, 1)
+
+	local lowGfxBtn = Instance.new("TextButton")
+	lowGfxBtn.Name = "LowGfxBtn"
+	lowGfxBtn.Size = UDim2.new(0.5, -11, 0, 22)
+	lowGfxBtn.Position = UDim2.new(0.5, 3, 0, 5)
+	lowGfxBtn.BackgroundColor3 = DefaultTheme.HeaderBg
+	lowGfxBtn.Text = "Low GFX: " .. (lowGfxEnabled and "ON" or "OFF")
+	lowGfxBtn.TextColor3 = DefaultTheme.TextMain
+	lowGfxBtn.Font = Enum.Font.GothamBold
+	lowGfxBtn.TextSize = 10
+	lowGfxBtn.BorderSizePixel = 0
+	lowGfxBtn.ZIndex = 5
+	lowGfxBtn.Parent = gfxSettingCard
+	addCorner(lowGfxBtn, 6)
+	addStroke(lowGfxBtn, DefaultTheme.Stroke, 1)
+
+	-- Baris Live Stats & Panic Unload UI
 	local statsSettingCard = Instance.new("Frame")
 	statsSettingCard.Name = "StatsSettingCard"
-	statsSettingCard.LayoutOrder = 5
+	statsSettingCard.LayoutOrder = 6
 	statsSettingCard.Size = UDim2.new(1, 0, 0, 32)
 	statsSettingCard.BackgroundColor3 = DefaultTheme.RowBg
 	statsSettingCard.BorderSizePixel = 0
@@ -862,10 +985,10 @@ function SimpleAutoGui.new(options)
 
 	local liveStatsToggleBtn = Instance.new("TextButton")
 	liveStatsToggleBtn.Name = "LiveStatsToggleBtn"
-	liveStatsToggleBtn.Size = UDim2.new(1, -16, 0, 22)
+	liveStatsToggleBtn.Size = UDim2.new(0.5, -11, 0, 22)
 	liveStatsToggleBtn.Position = UDim2.fromOffset(8, 5)
 	liveStatsToggleBtn.BackgroundColor3 = DefaultTheme.HeaderBg
-	liveStatsToggleBtn.Text = "Live Stats (FPS/Ping): " .. (showLiveStats and "ON" or "OFF")
+	liveStatsToggleBtn.Text = "Stats: " .. (showLiveStats and "ON" or "OFF")
 	liveStatsToggleBtn.TextColor3 = DefaultTheme.TextMain
 	liveStatsToggleBtn.Font = Enum.Font.GothamBold
 	liveStatsToggleBtn.TextSize = 10
@@ -875,13 +998,28 @@ function SimpleAutoGui.new(options)
 	addCorner(liveStatsToggleBtn, 6)
 	addStroke(liveStatsToggleBtn, DefaultTheme.Stroke, 1)
 
+	local unloadUiBtn = Instance.new("TextButton")
+	unloadUiBtn.Name = "UnloadUiBtn"
+	unloadUiBtn.Size = UDim2.new(0.5, -11, 0, 22)
+	unloadUiBtn.Position = UDim2.new(0.5, 3, 0, 5)
+	unloadUiBtn.BackgroundColor3 = DefaultTheme.OffBg
+	unloadUiBtn.Text = "Unload UI"
+	unloadUiBtn.TextColor3 = DefaultTheme.TextMain
+	unloadUiBtn.Font = Enum.Font.GothamBold
+	unloadUiBtn.TextSize = 10
+	unloadUiBtn.BorderSizePixel = 0
+	unloadUiBtn.ZIndex = 5
+	unloadUiBtn.Parent = statsSettingCard
+	addCorner(unloadUiBtn, 6)
+	addStroke(unloadUiBtn, DefaultTheme.OffStroke, 1)
+
 	-- === KARTU PROFIL USER ===
 	local profileCard, avatarImg, avatarStroke
 	if showProfile then
 		profileCard = Instance.new("Frame")
 		profileCard.Name = "UserProfile"
 		profileCard.Size = UDim2.new(1, 0, 0, 40)
-		profileCard.Position = UDim2.new(0, 0, 1, -40)
+		profileCard.Position = UDim2.new(0, 0, 1, -(40 + getFooterSpace()))
 		profileCard.BackgroundColor3 = DefaultTheme.RowBg
 		profileCard.BorderSizePixel = 0
 		profileCard.ZIndex = 4
@@ -928,6 +1066,24 @@ function SimpleAutoGui.new(options)
 		idLabel.TextSize = 10
 		idLabel.ZIndex = 5
 		idLabel.Parent = profileCard
+	end
+
+	-- === WATERMARK / CREDIT FOOTER ===
+	local footerLabel
+	if showFooter then
+		footerLabel = Instance.new("TextLabel")
+		footerLabel.Name = "FooterWatermark"
+		footerLabel.Size = UDim2.new(1, 0, 0, footerHeight)
+		footerLabel.Position = UDim2.new(0, 0, 1, -footerHeight)
+		footerLabel.BackgroundTransparency = 1
+		footerLabel.Text = tostring(footerText)
+		footerLabel.TextColor3 = DefaultTheme.TextMuted
+		footerLabel.TextXAlignment = Enum.TextXAlignment.Center
+		footerLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		footerLabel.Font = Enum.Font.GothamMedium
+		footerLabel.TextSize = 9
+		footerLabel.ZIndex = 5
+		footerLabel.Parent = content
 	end
 
 	-- === HANDLE RESIZE DI SISI KANAN, ATAS, DAN BAWAH ===
@@ -1052,9 +1208,9 @@ function SimpleAutoGui.new(options)
 
 	local function applyLiveStatsVisibility()
 		liveStatsBar.Visible = showLiveStats
-		liveStatsToggleBtn.Text = "Live Stats (FPS/Ping): " .. (showLiveStats and "ON" or "OFF")
+		liveStatsToggleBtn.Text = "Stats: " .. (showLiveStats and "ON" or "OFF")
 		local topOff = getLiveBarSpace() + tabBarHeight + 6
-		local botOff = topOff + (showProfile and (profileHeight + 4) or 0)
+		local botOff = topOff + pageBottomReserve
 		tabBar.Position = UDim2.fromOffset(0, getLiveBarSpace())
 		mainPage.Position = UDim2.fromOffset(0, topOff)
 		mainPage.Size = UDim2.new(1, 0, 1, -botOff)
@@ -1063,6 +1219,38 @@ function SimpleAutoGui.new(options)
 		if not isMinimized and autoFitHeight and not manualResizeActive then
 			syncPanelHeight(true)
 		end
+	end
+
+	local savedLightingState = nil
+	local function applyLowGraphics(enabled)
+		lowGfxEnabled = enabled == true
+		lowGfxBtn.Text = "Low GFX: " .. (lowGfxEnabled and "ON" or "OFF")
+
+		local lighting = game:GetService("Lighting")
+		if lowGfxEnabled then
+			if not savedLightingState then
+				savedLightingState = {
+					GlobalShadows = lighting.GlobalShadows,
+					Brightness = lighting.Brightness,
+				}
+			end
+			pcall(function()
+				lighting.GlobalShadows = false
+				settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+			end)
+		else
+			pcall(function()
+				if savedLightingState then
+					lighting.GlobalShadows = savedLightingState.GlobalShadows
+					lighting.Brightness = savedLightingState.Brightness
+				end
+				settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic
+			end)
+		end
+	end
+
+	local function refreshFpsButtonText()
+		fpsCapBtn.Text = "FPS: " .. (currentFpsCap > 0 and tostring(currentFpsCap) or "Uncap")
 	end
 
 	minimizeBtn.MouseButton1Click:Connect(function()
@@ -1099,7 +1287,7 @@ function SimpleAutoGui.new(options)
 
 	local activeToast = nil
 	local function notify(msg)
-		if not showToast or not gui.Parent then return end
+		if isDestroyed or not showToast or not gui.Parent then return end
 		if activeToast and activeToast.Parent then
 			activeToast:Destroy()
 		end
@@ -1148,7 +1336,7 @@ function SimpleAutoGui.new(options)
 	local sliderRows = {}
 	local extraToggleRows = {}
 	local extraToggleStates = {}
-	local activeGlowStrips = { mainGlowStrip }
+	local activeGlowStrips = {}
 	local extraActionRows = {}
 	local extraActionButtons = {}
 	local extraLabels = {}
@@ -1223,6 +1411,9 @@ function SimpleAutoGui.new(options)
 			ShowFloatingButton = showFloatingButton,
 			SideLights = sideLightsEnabled,
 			ShowLiveStats = showLiveStats,
+			AntiAFK = antiAfkEnabled,
+			LowGraphics = lowGfxEnabled,
+			FpsCap = currentFpsCap,
 			PosXScale = savePositionEnabled and root.Position.X.Scale or nil,
 			PosXOffset = savePositionEnabled and root.Position.X.Offset or nil,
 			PosYScale = savePositionEnabled and root.Position.Y.Scale or nil,
@@ -1253,6 +1444,14 @@ function SimpleAutoGui.new(options)
 		activeThemeBadge.Text = "Active: " .. currentThemeName .. (saveThemeEnabled and " (Saved)" or "")
 	end
 
+	local function refreshAntiAfkVisual()
+		antiAfkBtn.Text = antiAfkEnabled and "ON" or "OFF"
+		antiAfkBtn.BackgroundColor3 = antiAfkEnabled and DefaultTheme.OnBg or DefaultTheme.OffBg
+		antiAfkBtnStroke.Color = antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.OffStroke
+		antiAfkRowStroke.Color = antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.Stroke
+		antiAfkGlow.BackgroundTransparency = antiAfkEnabled and 0.15 or 1
+	end
+
 	local function refreshVisual()
 		btn.Text = state and "ON" or "OFF"
 		btn.BackgroundColor3 = state and DefaultTheme.OnBg or DefaultTheme.OffBg
@@ -1261,13 +1460,20 @@ function SimpleAutoGui.new(options)
 		mainGlowStrip.BackgroundTransparency = state and 0.15 or 1
 		statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
 
-		liveBadge.BackgroundColor3 = state and DefaultTheme.OnBg or frame.BackgroundColor3
-		liveBadgeStroke.Color = state and DefaultTheme.OnStroke or DefaultTheme.Stroke
-		liveDot.BackgroundColor3 = state and Color3.fromRGB(160, 255, 200) or DefaultTheme.TextMuted
-		liveBadgeText.Text = state and "LIVE" or "IDLE"
+		local anyActive = state or antiAfkEnabled
+		liveBadge.BackgroundColor3 = anyActive and DefaultTheme.OnBg or frame.BackgroundColor3
+		liveBadgeStroke.Color = anyActive and DefaultTheme.OnStroke or DefaultTheme.Stroke
+		liveDot.BackgroundColor3 = anyActive and Color3.fromRGB(160, 255, 200) or DefaultTheme.TextMuted
+		liveBadgeText.Text = anyActive and "LIVE" or "IDLE"
 	end
 
 	refreshVisual()
+	refreshAntiAfkVisual()
+	refreshFpsButtonText()
+	applyLowGraphics(lowGfxEnabled)
+	if currentFpsCap > 0 then
+		applyFpsCap(currentFpsCap)
+	end
 	refreshTabVisual()
 	refreshChipVisual()
 	applySideLightsVisibility()
@@ -1287,6 +1493,7 @@ function SimpleAutoGui.new(options)
 		SettingPage = settingPage,
 		ThemePage = settingPage,
 		ProfileCard = profileCard,
+		FooterLabel = footerLabel,
 		Themes = ThemeOrder,
 	}
 
@@ -1304,6 +1511,44 @@ function SimpleAutoGui.new(options)
 		refreshVisual()
 		if fireCallback and type(onToggleCallback) == "function" then
 			task.spawn(safeCall, onToggleCallback, state)
+		end
+	end
+
+	function controller:SetAntiAFK(enabled, shouldSave)
+		antiAfkEnabled = enabled == true
+		refreshAntiAfkVisual()
+		refreshVisual()
+		if shouldSave ~= false then
+			saveSettingsNow()
+		end
+	end
+
+	function controller:GetAntiAFK()
+		return antiAfkEnabled
+	end
+
+	function controller:SetFpsCap(capValue, shouldSave)
+		local applied, target = applyFpsCap(capValue)
+		currentFpsCap = target
+		refreshFpsButtonText()
+		if shouldSave ~= false then
+			saveSettingsNow()
+		end
+		return applied, target
+	end
+
+	function controller:SetLowGraphics(enabled, shouldSave)
+		applyLowGraphics(enabled == true)
+		if shouldSave ~= false then
+			saveSettingsNow()
+		end
+	end
+
+	function controller:SetFooterText(newText)
+		footerText = tostring(newText or "")
+		if footerLabel then
+			footerLabel.Text = footerText
+			footerLabel.Visible = footerText ~= ""
 		end
 	end
 
@@ -1385,10 +1630,12 @@ function SimpleAutoGui.new(options)
 		end
 		if themeData.RowBg then
 			row.BackgroundColor3 = themeData.RowBg
+			antiAfkRow.BackgroundColor3 = themeData.RowBg
 			themeCard.BackgroundColor3 = themeData.RowBg
 			opacityCard.BackgroundColor3 = themeData.RowBg
 			miscCard.BackgroundColor3 = themeData.RowBg
 			extraSettingCard.BackgroundColor3 = themeData.RowBg
+			gfxSettingCard.BackgroundColor3 = themeData.RowBg
 			statsSettingCard.BackgroundColor3 = themeData.RowBg
 			liveStatsBar.BackgroundColor3 = themeData.RowBg
 			minimizeBtn.BackgroundColor3 = themeData.RowBg
@@ -1416,6 +1663,7 @@ function SimpleAutoGui.new(options)
 		end
 		refreshSideLightColors()
 		refreshVisual()
+		refreshAntiAfkVisual()
 		refreshTabVisual()
 		refreshChipVisual()
 		if shouldSave ~= false then
@@ -1446,10 +1694,12 @@ function SimpleAutoGui.new(options)
 		headerBar.BackgroundTransparency = p
 		headerFix.BackgroundTransparency = p
 		row.BackgroundTransparency = math.max(p, row.BackgroundTransparency)
+		antiAfkRow.BackgroundTransparency = math.max(p, antiAfkRow.BackgroundTransparency)
 		themeCard.BackgroundTransparency = math.max(p, themeCard.BackgroundTransparency)
 		opacityCard.BackgroundTransparency = math.max(p, opacityCard.BackgroundTransparency)
 		miscCard.BackgroundTransparency = math.max(p, miscCard.BackgroundTransparency)
 		extraSettingCard.BackgroundTransparency = math.max(p, extraSettingCard.BackgroundTransparency)
+		gfxSettingCard.BackgroundTransparency = math.max(p, gfxSettingCard.BackgroundTransparency)
 		statsSettingCard.BackgroundTransparency = math.max(p, statsSettingCard.BackgroundTransparency)
 		liveStatsBar.BackgroundTransparency = math.max(p, liveStatsBar.BackgroundTransparency)
 		if profileCard then
@@ -1565,6 +1815,7 @@ function SimpleAutoGui.new(options)
 	end
 
 	table.insert(activeGlowStrips, { strip = mainGlowStrip, getActive = function() return state end })
+	table.insert(activeGlowStrips, { strip = antiAfkGlow, getActive = function() return antiAfkEnabled end })
 
 	function controller:GetToggleValue(id)
 		return extraToggleStates[id]
@@ -1787,6 +2038,7 @@ function SimpleAutoGui.new(options)
 	end
 
 	function controller:SetVisible(visible)
+		if isDestroyed then return end
 		local show = visible == true
 		if show then
 			clampRootToViewport()
@@ -1796,7 +2048,7 @@ function SimpleAutoGui.new(options)
 		else
 			local t = tween(uiScale, { Scale = targetScale * 0.85 }, 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			t.Completed:Connect(function()
-				if not root.Visible then return end
+				if isDestroyed or root.Visible == false then return end
 				root.Visible = false
 				uiScale.Scale = targetScale
 			end)
@@ -1804,14 +2056,40 @@ function SimpleAutoGui.new(options)
 	end
 
 	function controller:Destroy()
+		if isDestroyed then return end
+		isDestroyed = true
+		antiAfkEnabled = false
+		if lowGfxEnabled then
+			applyLowGraphics(false)
+		end
 		for _, conn in ipairs(connections) do
-			conn:Disconnect()
+			pcall(function()
+				conn:Disconnect()
+			end)
 		end
 		table.clear(connections)
-		if gui.Parent then
+		if gui and gui.Parent then
 			gui:Destroy()
 		end
 	end
+
+	function controller:Unload()
+		self:Destroy()
+	end
+
+	-- Anti-AFK keep-alive loop ringan
+	task.spawn(function()
+		while not isDestroyed do
+			task.wait(120)
+			if isDestroyed then break end
+			if antiAfkEnabled and player then
+				pcall(function()
+					VirtualUser:CaptureController()
+					VirtualUser:ClickButton2(Vector2.new())
+				end)
+			end
+		end
+	end)
 
 	local draggingOpacity = nil
 	local function applyOpacityX(xPos)
@@ -1862,10 +2140,33 @@ function SimpleAutoGui.new(options)
 		notify("Side Light: " .. (sideLightsEnabled and "ON" or "OFF"))
 	end)
 
+	fpsCapBtn.MouseButton1Click:Connect(function()
+		bounceButton(fpsCapBtn, 0.88)
+		local curIdx = table.find(FpsPresets, currentFpsCap) or 4
+		local nextCap = FpsPresets[(curIdx % #FpsPresets) + 1]
+		local okCap, appliedCap = controller:SetFpsCap(nextCap, true)
+		if okCap then
+			notify("FPS Cap: " .. (appliedCap > 0 and tostring(appliedCap) or "Uncap"))
+		else
+			notify("FPS Cap: " .. (appliedCap > 0 and tostring(appliedCap) or "Uncap") .. " (executor tidak mendukung)")
+		end
+	end)
+
+	lowGfxBtn.MouseButton1Click:Connect(function()
+		bounceButton(lowGfxBtn, 0.88)
+		controller:SetLowGraphics(not lowGfxEnabled, true)
+		notify("Low GFX: " .. (lowGfxEnabled and "ON" or "OFF"))
+	end)
+
 	liveStatsToggleBtn.MouseButton1Click:Connect(function()
 		bounceButton(liveStatsToggleBtn, 0.88)
 		controller:SetLiveStats(not showLiveStats, true)
-		notify("Live Stats: " .. (showLiveStats and "ON" or "OFF"))
+		notify("Stats: " .. (showLiveStats and "ON" or "OFF"))
+	end)
+
+	unloadUiBtn.MouseButton1Click:Connect(function()
+		bounceButton(unloadUiBtn, 0.85)
+		controller:Unload()
 	end)
 
 	resetSizeBtn.MouseButton1Click:Connect(function()
@@ -1902,6 +2203,13 @@ function SimpleAutoGui.new(options)
 		spawnRipple(row, xPos)
 		controller:SetState(not state, true)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
+	end)
+
+	bindSafeTap(antiAfkRow, antiAfkBtn, function(xPos)
+		bounceButton(antiAfkBtn, 0.84)
+		spawnRipple(antiAfkRow, xPos)
+		controller:SetAntiAFK(not antiAfkEnabled, true)
+		notify("Anti-AFK: " .. (antiAfkEnabled and "ON" or "OFF"))
 	end)
 
 	local dragging, dragStart, startPos
@@ -2009,7 +2317,7 @@ function SimpleAutoGui.new(options)
 	local statsAccum = 0
 	local frameCount = 0
 	track(RunService.RenderStepped:Connect(function(dt)
-		if not gui.Parent then return end
+		if isDestroyed or not gui.Parent then return end
 
 		statsAccum += dt
 		frameCount += 1
@@ -2025,7 +2333,7 @@ function SimpleAutoGui.new(options)
 		if not root.Visible or isMinimized then return end
 
 		local wave = (math.sin(os.clock() * 3.4) + 1) * 0.5
-		if state then
+		if state or antiAfkEnabled then
 			liveDot.BackgroundTransparency = 0.1 + wave * 0.65
 		else
 			liveDot.BackgroundTransparency = 0.25
@@ -2088,8 +2396,11 @@ function SimpleAutoGui.new(options)
 	end))
 
 	gui.Destroying:Connect(function()
+		isDestroyed = true
 		for _, conn in ipairs(connections) do
-			conn:Disconnect()
+			pcall(function()
+				conn:Disconnect()
+			end)
 		end
 		table.clear(connections)
 	end)
