@@ -1165,12 +1165,10 @@ function SimpleAutoGui.new(options)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
 	end
 
-	-- Tombol ON/OFF pakai Activated (lebih bersih saat tap/klik, bukan sekadar sentuh geser)
 	btn.Activated:Connect(function()
 		triggerToggle(nil)
 	end)
 
-	-- Area row hanya trigger kalau jari/mouse tidak digeser > 8px (biar swipe/scroll aman)
 	local rowPressInput = nil
 	local rowPressStart = nil
 	local rowMovedTooFar = false
@@ -1301,7 +1299,6 @@ function SimpleAutoGui.new(options)
 		end
 	end))
 
-	-- Terapkan tema tersimpan jika ada, lalu timpa jika options.Theme eksplisit diberikan
 	local initialTheme = (savedData and savedData.Theme) or options.Theme
 	if initialTheme then
 		controller:SetTheme(initialTheme, false)
@@ -1349,3 +1346,4 @@ function SimpleAutoGui.new(options)
 end
 
 return SimpleAutoGui
+```[cite: 1, 2]
