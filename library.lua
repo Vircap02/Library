@@ -7,7 +7,7 @@ local Library = {}
 
 function Library.new(opsi)
 opsi = opsi or {}
-local JUDUL, SUBJUDUL = opsi.judul or "VirgoUI", opsi.subjudul or "Made by Virgo"
+local JUDUL, SUBJUDUL = opsi.judul or "Control Panel", opsi.subjudul or "versi 2.0"
 local NAMA = "Panel3D"
 -- Arimo (mirip Arial) dipakai kalau file Tahoma tidak ada
 local FONT_JUDUL = Enum.Font.ArimoBold
@@ -641,25 +641,41 @@ resetSkala = function()
 	tween(skala, {Scale = ukuran})
 end
 
-local tarik, titikAwal, skalaAwal
+-- Lebar dan tinggi bebas. Teks baru membesar kalau panel dilebarkan DAN ditinggikan.
+local tarik, titikAwal, lebarAwal, tinggiAwal
 pegang.InputBegan:Connect(function(i)
 	if kecil then return end
 	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		tarik, titikAwal, skalaAwal = i, i.Position, skala.Scale
+		local f = skala.Scale / skalaDasar
+		tarik, titikAwal, lebarAwal, tinggiAwal = i, i.Position, lebar * f, tinggi * f
 	end
 end)
 local r1 = UIS.InputChanged:Connect(function(i)
 	if tarik and (i == tarik or (tarik.UserInputType == Enum.UserInputType.MouseButton1
 		and i.UserInputType == Enum.UserInputType.MouseMovement)) then
-		local d = i.Position - titikAwal
-		local rasio = 1 + (d.X + d.Y) / ((lebar + tinggi) * skalaAwal)
-		ukuran = math.clamp(skalaAwal * rasio, skalaDasar * 0.7, skalaDasar * 1.6)
+		local d = (i.Position - titikAwal) / skalaDasar
+		local w, h = lebarAwal + d.X, tinggiAwal + d.Y
+		local f = math.clamp(math.min(w / L, math.max(h / T, 1)), 0.85, 1.4)
+		ukuran = skalaDasar * f
 		skala.Scale = ukuran
+		lebar = math.clamp(w / f, 200, 520)
+		tinggi = math.clamp(h / f, 240, 640)
+		root.Size = UDim2.fromOffset(lebar, tinggi)
 	end
 end)
 local r2 = UIS.InputEnded:Connect(function(i)
-	if tarik and (i == tarik or i.UserInputType == Enum.UserInputType.MouseButton1) then
-		tarik = nil
+	if not (tarik and (i == tarik or i.UserInputType == Enum.UserInputType.MouseButton1)) then return end
+	tarik = nil
+	-- kalau tingginya sudah dekat dengan isi tab, pas-kan otomatis
+	for _, hal in ipairs(badan:GetChildren()) do
+		if hal:IsA("ScrollingFrame") and hal.Visible then
+			local isi = hal:FindFirstChildOfClass("UIListLayout").AbsoluteContentSize.Y / skala.Scale
+			local pas = math.clamp(math.ceil(isi) + 192, 240, 640)
+			if math.abs(tinggi - pas) < 30 then
+				tinggi = pas
+				tween(root, {Size = UDim2.fromOffset(lebar, tinggi)})
+			end
+		end
 	end
 end)
 btnMin.Activated:Connect(function()
