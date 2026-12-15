@@ -62,6 +62,14 @@ local ColorThemes = {
 
 local ThemeOrder = { "Default", "Aurora", "Senja", "Lautan", "Neon" }
 
+local function safeCall(fn, ...)
+	if type(fn) ~= "function" then return end
+	local ok, err = pcall(fn, ...)
+	if not ok then
+		warn("[SimpleAutoGui Callback Error]:", tostring(err))
+	end
+end
+
 local function addCorner(inst, radius)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius)
@@ -171,6 +179,7 @@ function SimpleAutoGui.new(options)
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
 	local saveThemeEnabled = options.SaveTheme ~= false
+	local savePositionEnabled = options.SavePosition ~= false
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
 	local autoFitHeight = options.AutoFitHeight ~= false
 	local sideLightsEnabled = options.SideLights ~= false
@@ -219,7 +228,7 @@ function SimpleAutoGui.new(options)
 	local baseMinHeight = headerHeight
 
 	local mainContentHeight = 46
-	local settingContentHeight = 82 + 6 + 38 + 6 + 38
+	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 -- Theme + Opacity + Misc + ExtraControlsRow
 	local activeTabIndex = 1
 	local manualResizeActive = false
 
@@ -240,10 +249,15 @@ function SimpleAutoGui.new(options)
 
 	local isMinimized = false
 
+	local defaultPos = options.Position or UDim2.new(0.5, -math.floor(panelWidth / 2), 0.22, 0)
+	if savePositionEnabled and savedData and type(savedData.PosXScale) == "number" and type(savedData.PosXOffset) == "number" and type(savedData.PosYScale) == "number" and type(savedData.PosYOffset) == "number" then
+		defaultPos = UDim2.new(savedData.PosXScale, savedData.PosXOffset, savedData.PosYScale, savedData.PosYOffset)
+	end
+
 	local root = Instance.new("Frame")
 	root.Name = "RootPanel"
 	root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
-	root.Position = options.Position or UDim2.new(0.5, -math.floor(panelWidth / 2), 0.22, 0)
+	root.Position = defaultPos
 	root.BackgroundTransparency = 1
 	root.Parent = gui
 
@@ -251,6 +265,21 @@ function SimpleAutoGui.new(options)
 	local uiScale = Instance.new("UIScale")
 	uiScale.Scale = math.clamp(math.min(1, (viewport.Y - 70) / 160), 0.75, 1.15)
 	uiScale.Parent = root
+
+	local function clampRootToViewport()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local s = uiScale.Scale > 0 and uiScale.Scale or 1
+		local w = root.Size.X.Offset * s
+		local h = root.Size.Y.Offset * s
+		local absX = root.Position.X.Scale * vp.X + root.Position.X.Offset
+		local absY = root.Position.Y.Scale * vp.Y + root.Position.Y.Offset
+		local clampedX = math.clamp(absX, -w + 48, math.max(0, vp.X - 48))
+		local clampedY = math.clamp(absY, 0, math.max(0, vp.Y - 40))
+		if math.abs(clampedX - absX) > 0.5 or math.abs(clampedY - absY) > 0.5 then
+			root.Position = UDim2.fromOffset(clampedX, clampedY)
+		end
+	end
 
 	local shadows = {}
 	for i = 4, 1, -1 do
@@ -279,7 +308,6 @@ function SimpleAutoGui.new(options)
 	addCorner(frame, 12)
 	local panelStroke = addStroke(frame, DefaultTheme.Stroke, 1.4)
 
-	-- Lampu berjalan di pinggir border panel utama
 	local borderLightGrad = Instance.new("UIGradient")
 	borderLightGrad.Name = "SideLightGradient"
 	borderLightGrad.Color = ColorSequence.new({
@@ -297,7 +325,6 @@ function SimpleAutoGui.new(options)
 	borderLightGrad.Enabled = sideLightsEnabled
 	borderLightGrad.Parent = panelStroke
 
-	-- Lampu strip vertikal di sisi kiri & kanan panel
 	local leftSideLight = Instance.new("Frame")
 	leftSideLight.Name = "LeftSideLight"
 	leftSideLight.Size = UDim2.new(0, 3, 1, -24)
@@ -322,7 +349,6 @@ function SimpleAutoGui.new(options)
 	rightSideLight.Parent = frame
 	addCorner(rightSideLight, 2)
 
-	-- Header Bar (42px)
 	local headerBar = Instance.new("Frame")
 	headerBar.Name = "Header"
 	headerBar.Size = UDim2.new(1, 0, 0, headerHeight)
@@ -339,7 +365,6 @@ function SimpleAutoGui.new(options)
 	headerFix.BackgroundColor3 = DefaultTheme.HeaderBg
 	headerFix.BorderSizePixel = 0
 	headerFix.ZIndex = 4
-	headerBar.Parent = frame
 	headerFix.Parent = headerBar
 
 	local accentBar = Instance.new("Frame")
@@ -389,7 +414,6 @@ function SimpleAutoGui.new(options)
 	addCorner(minimizeBtn, 7)
 	addStroke(minimizeBtn, DefaultTheme.Stroke, 1)
 
-	-- Container Utama di bawah Header
 	local content = Instance.new("Frame")
 	content.Name = "Content"
 	content.Size = UDim2.new(1, 0, 1, -headerHeight)
@@ -406,7 +430,6 @@ function SimpleAutoGui.new(options)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = content
 
-	-- Bar 2 Tab (Tab 1: Main, Tab 2: Setting)
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "TabBar"
 	tabBar.Size = UDim2.new(1, 0, 0, tabBarHeight)
@@ -680,6 +703,48 @@ function SimpleAutoGui.new(options)
 	addCorner(floatToggleBtn, 6)
 	addStroke(floatToggleBtn, DefaultTheme.Stroke, 1)
 
+	-- Baris Side Lights & Reset Size di Tab Setting
+	local extraSettingCard = Instance.new("Frame")
+	extraSettingCard.Name = "ExtraSettingCard"
+	extraSettingCard.LayoutOrder = 4
+	extraSettingCard.Size = UDim2.new(1, 0, 0, 32)
+	extraSettingCard.BackgroundColor3 = DefaultTheme.RowBg
+	extraSettingCard.BorderSizePixel = 0
+	extraSettingCard.ZIndex = 4
+	extraSettingCard.Parent = settingPage
+	addCorner(extraSettingCard, 8)
+	addStroke(extraSettingCard, DefaultTheme.Stroke, 1)
+
+	local sideLightToggleBtn = Instance.new("TextButton")
+	sideLightToggleBtn.Name = "SideLightToggleBtn"
+	sideLightToggleBtn.Size = UDim2.new(0.5, -11, 0, 22)
+	sideLightToggleBtn.Position = UDim2.fromOffset(8, 5)
+	sideLightToggleBtn.BackgroundColor3 = DefaultTheme.HeaderBg
+	sideLightToggleBtn.Text = "Side Light: " .. (sideLightsEnabled and "ON" or "OFF")
+	sideLightToggleBtn.TextColor3 = DefaultTheme.TextMain
+	sideLightToggleBtn.Font = Enum.Font.GothamBold
+	sideLightToggleBtn.TextSize = 10
+	sideLightToggleBtn.BorderSizePixel = 0
+	sideLightToggleBtn.ZIndex = 5
+	sideLightToggleBtn.Parent = extraSettingCard
+	addCorner(sideLightToggleBtn, 6)
+	addStroke(sideLightToggleBtn, DefaultTheme.Stroke, 1)
+
+	local resetSizeBtn = Instance.new("TextButton")
+	resetSizeBtn.Name = "ResetSizeBtn"
+	resetSizeBtn.Size = UDim2.new(0.5, -11, 0, 22)
+	resetSizeBtn.Position = UDim2.new(0.5, 3, 0, 5)
+	resetSizeBtn.BackgroundColor3 = DefaultTheme.HeaderBg
+	resetSizeBtn.Text = "Reset Size"
+	resetSizeBtn.TextColor3 = DefaultTheme.TextMain
+	resetSizeBtn.Font = Enum.Font.GothamBold
+	resetSizeBtn.TextSize = 10
+	resetSizeBtn.BorderSizePixel = 0
+	resetSizeBtn.ZIndex = 5
+	resetSizeBtn.Parent = extraSettingCard
+	addCorner(resetSizeBtn, 6)
+	addStroke(resetSizeBtn, DefaultTheme.Stroke, 1)
+
 	-- === KARTU PROFIL USER ===
 	local profileCard, avatarImg, avatarStroke
 	if showProfile then
@@ -770,6 +835,7 @@ function SimpleAutoGui.new(options)
 		panelStroke.Enabled = not isMinimized
 		leftSideLight.Visible = active
 		rightSideLight.Visible = active
+		sideLightToggleBtn.Text = "Side Light: " .. (sideLightsEnabled and "ON" or "OFF")
 	end
 
 	local function applyMinimizeState()
@@ -793,6 +859,7 @@ function SimpleAutoGui.new(options)
 			root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
 			frame.Size = UDim2.fromScale(1, 1)
 		end
+		clampRootToViewport()
 	end
 
 	local function syncPanelHeight(forceFit)
@@ -805,6 +872,7 @@ function SimpleAutoGui.new(options)
 		end
 		root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
 		frame.Size = UDim2.fromScale(1, 1)
+		clampRootToViewport()
 	end
 
 	minimizeBtn.MouseButton1Click:Connect(function()
@@ -813,7 +881,6 @@ function SimpleAutoGui.new(options)
 		applyMinimizeState()
 	end)
 
-	-- Ripple & Toast
 	local function spawnRipple(targetRow, xPos)
 		local scaleVal = uiScale.Scale > 0 and uiScale.Scale or 1
 		local localX = xPos and ((xPos - targetRow.AbsolutePosition.X) / scaleVal) or (targetRow.AbsoluteSize.X * 0.8)
@@ -891,6 +958,9 @@ function SimpleAutoGui.new(options)
 	local sliderRows = {}
 	local extraToggleRows = {}
 	local extraToggleStates = {}
+	local extraActionRows = {}
+	local extraActionButtons = {}
+	local extraLabels = {}
 	local TAP_SLOP = 8
 
 	local function refreshSideLightColors()
@@ -961,6 +1031,10 @@ function SimpleAutoGui.new(options)
 			ShowToast = showToast,
 			ShowFloatingButton = showFloatingButton,
 			SideLights = sideLightsEnabled,
+			PosXScale = savePositionEnabled and root.Position.X.Scale or nil,
+			PosXOffset = savePositionEnabled and root.Position.X.Offset or nil,
+			PosYScale = savePositionEnabled and root.Position.Y.Scale or nil,
+			PosYOffset = savePositionEnabled and root.Position.Y.Offset or nil,
 		})
 	end
 
@@ -997,6 +1071,7 @@ function SimpleAutoGui.new(options)
 	refreshVisual()
 	refreshTabVisual()
 	refreshChipVisual()
+	applySideLightsVisibility()
 
 	local targetScale = uiScale.Scale
 	uiScale.Scale = targetScale * 0.75
@@ -1028,7 +1103,7 @@ function SimpleAutoGui.new(options)
 		state = newState == true
 		refreshVisual()
 		if fireCallback and type(onToggleCallback) == "function" then
-			task.spawn(onToggleCallback, state)
+			task.spawn(safeCall, onToggleCallback, state)
 		end
 	end
 
@@ -1058,6 +1133,7 @@ function SimpleAutoGui.new(options)
 			end
 		end
 		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
+		clampRootToViewport()
 	end
 
 	function controller:FitToContent()
@@ -1087,6 +1163,9 @@ function SimpleAutoGui.new(options)
 			for _, fill in ipairs(sliderFills) do
 				fill.BackgroundColor3 = themeData.Accent
 			end
+			for _, aBtn in ipairs(extraActionButtons) do
+				aBtn.BackgroundColor3 = themeData.Accent
+			end
 		end
 		if themeData.PanelBg then
 			frame.BackgroundColor3 = themeData.PanelBg
@@ -1101,6 +1180,7 @@ function SimpleAutoGui.new(options)
 			themeCard.BackgroundColor3 = themeData.RowBg
 			opacityCard.BackgroundColor3 = themeData.RowBg
 			miscCard.BackgroundColor3 = themeData.RowBg
+			extraSettingCard.BackgroundColor3 = themeData.RowBg
 			minimizeBtn.BackgroundColor3 = themeData.RowBg
 			if profileCard then profileCard.BackgroundColor3 = themeData.RowBg end
 			for _, sRow in ipairs(sliderRows) do
@@ -1108,6 +1188,12 @@ function SimpleAutoGui.new(options)
 			end
 			for _, tRow in ipairs(extraToggleRows) do
 				tRow.BackgroundColor3 = themeData.RowBg
+			end
+			for _, aRow in ipairs(extraActionRows) do
+				aRow.BackgroundColor3 = themeData.RowBg
+			end
+			for _, lRow in ipairs(extraLabels) do
+				lRow.BackgroundColor3 = themeData.RowBg
 			end
 		end
 		if themeData.Stroke then
@@ -1152,11 +1238,18 @@ function SimpleAutoGui.new(options)
 		themeCard.BackgroundTransparency = math.max(p, themeCard.BackgroundTransparency)
 		opacityCard.BackgroundTransparency = math.max(p, opacityCard.BackgroundTransparency)
 		miscCard.BackgroundTransparency = math.max(p, miscCard.BackgroundTransparency)
+		extraSettingCard.BackgroundTransparency = math.max(p, extraSettingCard.BackgroundTransparency)
 		if profileCard then
 			profileCard.BackgroundTransparency = math.max(p, profileCard.BackgroundTransparency)
 		end
 		for _, tRow in ipairs(extraToggleRows) do
 			tRow.BackgroundTransparency = math.max(p, tRow.BackgroundTransparency)
+		end
+		for _, aRow in ipairs(extraActionRows) do
+			aRow.BackgroundTransparency = math.max(p, aRow.BackgroundTransparency)
+		end
+		for _, lRow in ipairs(extraLabels) do
+			lRow.BackgroundTransparency = math.max(p, lRow.BackgroundTransparency)
 		end
 		for idx, sh in ipairs(shadows) do
 			sh.BackgroundTransparency = math.clamp(0.3 + (idx - 1) * 0.16 + p * 0.5, 0, 1)
@@ -1232,7 +1325,7 @@ function SimpleAutoGui.new(options)
 			spawnRipple(tRow, xPos)
 			notify(text .. (currentToggleState and (" " .. onText) or (" " .. offText)))
 			if type(onChanged) == "function" then
-				task.spawn(onChanged, currentToggleState)
+				task.spawn(safeCall, onChanged, currentToggleState)
 			end
 		end)
 
@@ -1247,6 +1340,122 @@ function SimpleAutoGui.new(options)
 
 	function controller:GetToggleValue(id)
 		return extraToggleStates[id]
+	end
+
+	function controller:AddButton(btnOpts)
+		btnOpts = btnOpts or {}
+		local id = btnOpts.Id or ("Button_" .. tostring(os.clock()))
+		local text = btnOpts.Label or "Action"
+		local btnText = btnOpts.ButtonText or "Run"
+		local onClick = btnOpts.OnClick
+		local targetParent = btnOpts.Tab == "Setting" and settingPage or mainPage
+
+		local yPos = mainContentHeight + 6
+		local rowHeight = 38
+
+		local aRow = Instance.new("Frame")
+		aRow.Name = "Button_" .. id
+		aRow.Size = UDim2.new(1, 0, 0, rowHeight)
+		aRow.Position = UDim2.fromOffset(0, yPos)
+		aRow.BackgroundColor3 = row.BackgroundColor3
+		aRow.BorderSizePixel = 0
+		aRow.ClipsDescendants = true
+		aRow.ZIndex = 4
+		aRow.Parent = targetParent
+		addCorner(aRow, 9)
+		addStroke(aRow, DefaultTheme.Stroke, 1)
+		table.insert(extraActionRows, aRow)
+
+		local aLabel = Instance.new("TextLabel")
+		aLabel.Size = UDim2.new(1, -92, 1, 0)
+		aLabel.Position = UDim2.fromOffset(12, 0)
+		aLabel.BackgroundTransparency = 1
+		aLabel.Text = text
+		aLabel.TextColor3 = DefaultTheme.TextMain
+		aLabel.TextXAlignment = Enum.TextXAlignment.Left
+		aLabel.Font = Enum.Font.GothamSemibold
+		aLabel.TextSize = 12
+		aLabel.ZIndex = 5
+		aLabel.Parent = aRow
+
+		local aBtn = Instance.new("TextButton")
+		aBtn.Size = UDim2.fromOffset(70, 24)
+		aBtn.Position = UDim2.new(1, -80, 0.5, -12)
+		aBtn.BackgroundColor3 = currentAccentColor
+		aBtn.Text = btnText
+		aBtn.TextColor3 = DefaultTheme.TextMain
+		aBtn.Font = Enum.Font.GothamBold
+		aBtn.TextSize = 10
+		aBtn.BorderSizePixel = 0
+		aBtn.AutoButtonColor = true
+		aBtn.ZIndex = 6
+		aBtn.Parent = aRow
+		addCorner(aBtn, 6)
+		table.insert(extraActionButtons, aBtn)
+
+		bindSafeTap(aRow, aBtn, function(xPos)
+			bounceButton(aBtn, 0.85)
+			spawnRipple(aRow, xPos)
+			if type(onClick) == "function" then
+				task.spawn(safeCall, onClick)
+			end
+		end)
+
+		if targetParent == mainPage then
+			mainContentHeight = yPos + rowHeight
+			manualResizeActive = false
+			syncPanelHeight(true)
+		end
+
+		return id
+	end
+
+	function controller:AddLabel(labelOpts)
+		labelOpts = labelOpts or {}
+		local id = labelOpts.Id or ("Label_" .. tostring(os.clock()))
+		local text = labelOpts.Text or "Info"
+		local targetParent = labelOpts.Tab == "Setting" and settingPage or mainPage
+
+		local yPos = mainContentHeight + 6
+		local rowHeight = 28
+
+		local lRow = Instance.new("Frame")
+		lRow.Name = "Label_" .. id
+		lRow.Size = UDim2.new(1, 0, 0, rowHeight)
+		lRow.Position = UDim2.fromOffset(0, yPos)
+		lRow.BackgroundColor3 = row.BackgroundColor3
+		lRow.BorderSizePixel = 0
+		lRow.ZIndex = 4
+		lRow.Parent = targetParent
+		addCorner(lRow, 8)
+		addStroke(lRow, DefaultTheme.Stroke, 1)
+		table.insert(extraLabels, lRow)
+
+		local lText = Instance.new("TextLabel")
+		lText.Size = UDim2.new(1, -20, 1, 0)
+		lText.Position = UDim2.fromOffset(10, 0)
+		lText.BackgroundTransparency = 1
+		lText.Text = text
+		lText.TextColor3 = DefaultTheme.TextMuted
+		lText.TextXAlignment = Enum.TextXAlignment.Left
+		lText.TextTruncate = Enum.TextTruncate.AtEnd
+		lText.Font = Enum.Font.GothamSemibold
+		lText.TextSize = 11
+		lText.ZIndex = 5
+		lText.Parent = lRow
+
+		if targetParent == mainPage then
+			mainContentHeight = yPos + rowHeight
+			manualResizeActive = false
+			syncPanelHeight(true)
+		end
+
+		return {
+			Id = id,
+			SetText = function(_, newText)
+				lText.Text = tostring(newText)
+			end,
+		}
 	end
 
 	function controller:AddSlider(sliderOpts)
@@ -1314,7 +1523,7 @@ function SimpleAutoGui.new(options)
 			sLabel.Text = text .. ": " .. tostring(val) .. suffix
 			sliderValues[id] = val
 			if type(onChange) == "function" then
-				onChange(val)
+				safeCall(onChange, val)
 			end
 		end
 
@@ -1353,6 +1562,7 @@ function SimpleAutoGui.new(options)
 		local show = visible == true
 		root.Visible = show
 		if show then
+			clampRootToViewport()
 			uiScale.Scale = targetScale * 0.75
 			tween(uiScale, { Scale = targetScale }, 0.25, Enum.EasingStyle.Back)
 		end
@@ -1368,7 +1578,6 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	-- Slider Transparansi di Tab Setting
 	local draggingOpacity = nil
 	local function applyOpacityX(xPos)
 		local r = math.clamp((xPos - opacityTrack.AbsolutePosition.X) / math.max(opacityTrack.AbsoluteSize.X, 1), 0, 1)
@@ -1412,6 +1621,18 @@ function SimpleAutoGui.new(options)
 		saveSettingsNow()
 	end)
 
+	sideLightToggleBtn.MouseButton1Click:Connect(function()
+		bounceButton(sideLightToggleBtn, 0.88)
+		controller:SetSideLights(not sideLightsEnabled, true)
+		notify("Side Light: " .. (sideLightsEnabled and "ON" or "OFF"))
+	end)
+
+	resetSizeBtn.MouseButton1Click:Connect(function()
+		bounceButton(resetSizeBtn, 0.88)
+		controller:FitToContent()
+		notify("Ukuran direset otomatis")
+	end)
+
 	mainTabBtn.MouseButton1Click:Connect(function()
 		bounceButton(mainTabBtn, 0.9)
 		controller:SelectTab(1)
@@ -1442,7 +1663,6 @@ function SimpleAutoGui.new(options)
 		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
 	end)
 
-	-- Drag panel via Header
 	local dragging, dragStart, startPos
 	headerBar.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -1452,7 +1672,6 @@ function SimpleAutoGui.new(options)
 		end
 	end)
 
-	-- Resize sisi kanan, atas, dan bawah
 	local resizeMode = nil
 	local resizeInputObj = nil
 	local resizeStartPos = nil
@@ -1488,12 +1707,19 @@ function SimpleAutoGui.new(options)
 	end)
 
 	track(UIS.InputEnded:Connect(function(input)
+		local shouldSavePos = false
 		if dragging == input then
 			dragging = nil
+			shouldSavePos = true
 		end
 		if resizeInputObj == input then
 			resizeMode = nil
 			resizeInputObj = nil
+			shouldSavePos = true
+		end
+		if shouldSavePos then
+			clampRootToViewport()
+			saveSettingsNow()
 		end
 	end))
 
@@ -1538,7 +1764,6 @@ function SimpleAutoGui.new(options)
 		end
 	end))
 
-	-- Animasi lampu berjalan & berdenyut di sisi UI
 	local lightPhase = 0
 	track(RunService.RenderStepped:Connect(function(dt)
 		if not gui.Parent then return end
@@ -1559,6 +1784,7 @@ function SimpleAutoGui.new(options)
 	if savedData and type(savedData.Transparency) == "number" then
 		controller:SetTransparency(savedData.Transparency, false)
 	end
+	clampRootToViewport()
 
 	local floatBtn = Instance.new("TextButton")
 	floatBtn.Name = "FloatingToggle"
