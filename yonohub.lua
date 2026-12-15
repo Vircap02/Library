@@ -323,6 +323,11 @@ function SimpleAutoGui.new(options)
 		defaultPos = UDim2.new(savedData.PosXScale, savedData.PosXOffset, savedData.PosYScale, savedData.PosYOffset)
 	end
 
+	local defaultFloatPos = options.FloatingPosition or UDim2.new(1, -54, 0.42, 0)
+	if savePositionEnabled and savedData and type(savedData.FloatXScale) == "number" and type(savedData.FloatXOffset) == "number" and type(savedData.FloatYScale) == "number" and type(savedData.FloatYOffset) == "number" then
+		defaultFloatPos = UDim2.new(savedData.FloatXScale, savedData.FloatXOffset, savedData.FloatYScale, savedData.FloatYOffset)
+	end
+
 	local root = Instance.new("Frame")
 	root.Name = "RootPanel"
 	root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
@@ -335,6 +340,8 @@ function SimpleAutoGui.new(options)
 	uiScale.Scale = math.clamp(math.min(1, (viewport.Y - 70) / 160), 0.75, 1.15)
 	uiScale.Parent = root
 
+	local floatBtnRef = nil
+
 	local function clampRootToViewport()
 		local cam = workspace.CurrentCamera
 		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
@@ -346,6 +353,21 @@ function SimpleAutoGui.new(options)
 		local clampedY = math.clamp(absY, 0, math.max(0, vp.Y - 40))
 		if math.abs(clampedX - absX) > 0.5 or math.abs(clampedY - absY) > 0.5 then
 			root.Position = UDim2.fromOffset(clampedX, clampedY)
+		end
+	end
+
+	local function clampFloatToViewport()
+		if not floatBtnRef then return end
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+		local w = floatBtnRef.AbsoluteSize.X > 0 and floatBtnRef.AbsoluteSize.X or 42
+		local h = floatBtnRef.AbsoluteSize.Y > 0 and floatBtnRef.AbsoluteSize.Y or 42
+		local absX = floatBtnRef.Position.X.Scale * vp.X + floatBtnRef.Position.X.Offset
+		local absY = floatBtnRef.Position.Y.Scale * vp.Y + floatBtnRef.Position.Y.Offset
+		local clampedX = math.clamp(absX, 6, math.max(6, vp.X - w - 6))
+		local clampedY = math.clamp(absY, 6, math.max(6, vp.Y - h - 6))
+		if math.abs(clampedX - absX) > 0.5 or math.abs(clampedY - absY) > 0.5 then
+			floatBtnRef.Position = UDim2.fromOffset(clampedX, clampedY)
 		end
 	end
 
@@ -633,7 +655,6 @@ function SimpleAutoGui.new(options)
 	settingList.SortOrder = Enum.SortOrder.LayoutOrder
 	settingList.Parent = settingPage
 
-	-- === ISI TAB 1: AUTO PLAY ROW + ANTI-AFK ROW ===
 	local row = Instance.new("Frame")
 	row.Name = "AutoPlayRow"
 	row.Size = UDim2.new(1, 0, 0, 46)
@@ -727,7 +748,6 @@ function SimpleAutoGui.new(options)
 	addCorner(antiAfkBtn, 7)
 	local antiAfkBtnStroke = addStroke(antiAfkBtn, antiAfkEnabled and DefaultTheme.OnStroke or DefaultTheme.OffStroke, 1)
 
-	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
 	themeCard.Name = "ThemeCard"
 	themeCard.LayoutOrder = 1
@@ -878,7 +898,6 @@ function SimpleAutoGui.new(options)
 	addCorner(toastToggleBtn, 6)
 	addStroke(toastToggleBtn, DefaultTheme.Stroke, 1)
 
-	local floatBtnRef = nil
 	local floatToggleBtn = Instance.new("TextButton")
 	floatToggleBtn.Name = "FloatToggleBtn"
 	floatToggleBtn.Size = UDim2.new(0.5, -11, 0, 24)
@@ -1017,7 +1036,6 @@ function SimpleAutoGui.new(options)
 	addCorner(unloadUiBtn, 6)
 	addStroke(unloadUiBtn, DefaultTheme.OffStroke, 1)
 
-	-- === KARTU PROFIL USER ===
 	local profileCard, avatarImg, avatarStroke
 	if showProfile then
 		profileCard = Instance.new("Frame")
@@ -1072,7 +1090,6 @@ function SimpleAutoGui.new(options)
 		idLabel.Parent = profileCard
 	end
 
-	-- === WATERMARK / CREDIT FOOTER ===
 	local footerLabel
 	if showFooter then
 		footerLabel = Instance.new("TextLabel")
@@ -1090,7 +1107,6 @@ function SimpleAutoGui.new(options)
 		footerLabel.Parent = content
 	end
 
-	-- === HANDLE RESIZE DI SISI KANAN, ATAS, DAN BAWAH ===
 	local function makeResizeHandle(name, size, pos)
 		local h = Instance.new("TextButton")
 		h.Name = name
@@ -1126,7 +1142,6 @@ function SimpleAutoGui.new(options)
 	local currentAccentColor = DefaultTheme.Accent
 	local currentStrokeColor = DefaultTheme.Stroke
 	local currentTransparencyPercent = 0
-	local antiAfkEnabled = antiAfkEnabled
 
 	local function refreshSideLightColors()
 		borderLightGrad.Color = ColorSequence.new({
@@ -1140,7 +1155,6 @@ function SimpleAutoGui.new(options)
 	end
 
 	local function applySideLightsVisibility()
-		-- Saat minimize, borderLightGrad tetap hidup sebagai kilau tepi kapsul yang halus
 		borderLightGrad.Enabled = sideLightsEnabled or isMinimized
 		panelStroke.Enabled = true
 		leftSideLight.Visible = sideLightsEnabled and (not isMinimized)
@@ -1430,6 +1444,10 @@ function SimpleAutoGui.new(options)
 			PosXOffset = savePositionEnabled and root.Position.X.Offset or nil,
 			PosYScale = savePositionEnabled and root.Position.Y.Scale or nil,
 			PosYOffset = savePositionEnabled and root.Position.Y.Offset or nil,
+			FloatXScale = (savePositionEnabled and floatBtnRef) and floatBtnRef.Position.X.Scale or nil,
+			FloatXOffset = (savePositionEnabled and floatBtnRef) and floatBtnRef.Position.X.Offset or nil,
+			FloatYScale = (savePositionEnabled and floatBtnRef) and floatBtnRef.Position.Y.Scale or nil,
+			FloatYOffset = (savePositionEnabled and floatBtnRef) and floatBtnRef.Position.Y.Offset or nil,
 		})
 	end
 
@@ -2237,6 +2255,12 @@ function SimpleAutoGui.new(options)
 		end
 	end)
 
+	local floatDragInput = nil
+	local floatDragStart = nil
+	local floatStartPos = nil
+	local floatMovedFar = false
+	local FLOAT_DRAG_SLOP = 6
+
 	local resizeMode = nil
 	local resizeInputObj = nil
 	local resizeStartPos = nil
@@ -2282,6 +2306,19 @@ function SimpleAutoGui.new(options)
 			resizeInputObj = nil
 			shouldSavePos = true
 		end
+		if floatDragInput == input then
+			local wasTap = not floatMovedFar
+			floatDragInput = nil
+			floatDragStart = nil
+			floatStartPos = nil
+			floatMovedFar = false
+			clampFloatToViewport()
+			shouldSavePos = true
+			if wasTap and floatBtnRef then
+				bounceButton(floatBtnRef, 0.85)
+				controller:SetVisible(not root.Visible)
+			end
+		end
 		if shouldSavePos then
 			clampRootToViewport()
 			saveSettingsNow()
@@ -2289,6 +2326,22 @@ function SimpleAutoGui.new(options)
 	end))
 
 	track(UIS.InputChanged:Connect(function(input)
+		if floatDragInput and floatBtnRef then
+			if input == floatDragInput or (floatDragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
+				local delta = input.Position - floatDragStart
+				if delta.Magnitude > FLOAT_DRAG_SLOP then
+					floatMovedFar = true
+				end
+				floatBtnRef.Position = UDim2.new(
+					floatStartPos.X.Scale,
+					floatStartPos.X.Offset + delta.X,
+					floatStartPos.Y.Scale,
+					floatStartPos.Y.Offset + delta.Y
+				)
+			end
+			return
+		end
+
 		if resizeMode and resizeInputObj then
 			if input == resizeInputObj or (resizeInputObj.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
 				local scaleVal = uiScale.Scale > 0 and uiScale.Scale or 1
@@ -2395,28 +2448,35 @@ function SimpleAutoGui.new(options)
 	if savedData and type(savedData.Transparency) == "number" then
 		controller:SetTransparency(savedData.Transparency, false)
 	end
-	clampRootToViewport()
 
 	local floatBtn = Instance.new("TextButton")
 	floatBtn.Name = "FloatingToggle"
 	floatBtn.Text = "≡"
 	floatBtn.Size = UDim2.fromOffset(42, 42)
-	floatBtn.Position = options.FloatingPosition or UDim2.new(1, -54, 0.42, 0)
+	floatBtn.Position = defaultFloatPos
 	floatBtn.BackgroundColor3 = DefaultTheme.PanelBg
 	floatBtn.TextColor3 = DefaultTheme.TextMain
 	floatBtn.TextSize = 22
 	floatBtn.Font = Enum.Font.GothamBold
 	floatBtn.BorderSizePixel = 0
-	floatBtn.AutoButtonColor = true
+	floatBtn.AutoButtonColor = false
+	floatBtn.Active = true
 	floatBtn.Visible = showFloatingButton
 	floatBtn.Parent = gui
 	addCorner(floatBtn, 21)
 	addStroke(floatBtn, DefaultTheme.Accent, 1.5)
 	floatBtnRef = floatBtn
 
-	floatBtn.MouseButton1Click:Connect(function()
-		bounceButton(floatBtn, 0.85)
-		controller:SetVisible(not root.Visible)
+	clampRootToViewport()
+	clampFloatToViewport()
+
+	floatBtn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			floatDragInput = input
+			floatDragStart = input.Position
+			floatStartPos = floatBtn.Position
+			floatMovedFar = false
+		end
 	end)
 
 	track(UIS.InputBegan:Connect(function(input, processed)
