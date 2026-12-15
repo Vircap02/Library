@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local SimpleAutoGui = {}
@@ -172,6 +173,7 @@ function SimpleAutoGui.new(options)
 	local saveThemeEnabled = options.SaveTheme ~= false
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
 	local autoFitHeight = options.AutoFitHeight ~= false
+	local sideLightsEnabled = options.SideLights ~= false
 
 	local savedData = saveThemeEnabled and loadSavedSettings(saveKey) or nil
 	if savedData then
@@ -180,6 +182,9 @@ function SimpleAutoGui.new(options)
 		end
 		if type(savedData.ShowFloatingButton) == "boolean" then
 			showFloatingButton = savedData.ShowFloatingButton
+		end
+		if type(savedData.SideLights) == "boolean" then
+			sideLightsEnabled = savedData.SideLights
 		end
 	end
 
@@ -272,7 +277,50 @@ function SimpleAutoGui.new(options)
 	frame.ZIndex = 2
 	frame.Parent = root
 	addCorner(frame, 12)
-	local panelStroke = addStroke(frame, DefaultTheme.Stroke, 1.2)
+	local panelStroke = addStroke(frame, DefaultTheme.Stroke, 1.4)
+
+	-- Lampu berjalan di pinggir border panel utama
+	local borderLightGrad = Instance.new("UIGradient")
+	borderLightGrad.Name = "SideLightGradient"
+	borderLightGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, DefaultTheme.Accent),
+		ColorSequenceKeypoint.new(0.35, DefaultTheme.Stroke),
+		ColorSequenceKeypoint.new(0.7, DefaultTheme.Accent),
+		ColorSequenceKeypoint.new(1, DefaultTheme.Stroke),
+	})
+	borderLightGrad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(0.35, 0.72),
+		NumberSequenceKeypoint.new(0.7, 0.1),
+		NumberSequenceKeypoint.new(1, 0.72),
+	})
+	borderLightGrad.Enabled = sideLightsEnabled
+	borderLightGrad.Parent = panelStroke
+
+	-- Lampu strip vertikal di sisi kiri & kanan panel
+	local leftSideLight = Instance.new("Frame")
+	leftSideLight.Name = "LeftSideLight"
+	leftSideLight.Size = UDim2.new(0, 3, 1, -24)
+	leftSideLight.Position = UDim2.fromOffset(0, 12)
+	leftSideLight.BackgroundColor3 = DefaultTheme.Accent
+	leftSideLight.BackgroundTransparency = 0.2
+	leftSideLight.BorderSizePixel = 0
+	leftSideLight.Visible = sideLightsEnabled
+	leftSideLight.ZIndex = 7
+	leftSideLight.Parent = frame
+	addCorner(leftSideLight, 2)
+
+	local rightSideLight = Instance.new("Frame")
+	rightSideLight.Name = "RightSideLight"
+	rightSideLight.Size = UDim2.new(0, 3, 1, -24)
+	rightSideLight.Position = UDim2.new(1, -3, 0, 12)
+	rightSideLight.BackgroundColor3 = DefaultTheme.Accent
+	rightSideLight.BackgroundTransparency = 0.65
+	rightSideLight.BorderSizePixel = 0
+	rightSideLight.Visible = sideLightsEnabled
+	rightSideLight.ZIndex = 7
+	rightSideLight.Parent = frame
+	addCorner(rightSideLight, 2)
 
 	-- Header Bar (42px)
 	local headerBar = Instance.new("Frame")
@@ -291,6 +339,7 @@ function SimpleAutoGui.new(options)
 	headerFix.BackgroundColor3 = DefaultTheme.HeaderBg
 	headerFix.BorderSizePixel = 0
 	headerFix.ZIndex = 4
+	headerBar.Parent = frame
 	headerFix.Parent = headerBar
 
 	local accentBar = Instance.new("Frame")
@@ -715,16 +764,24 @@ function SimpleAutoGui.new(options)
 	local topHandle = makeResizeHandle("ResizeTop", UDim2.new(1, -50, 0, 4), UDim2.new(0, 10, 0, 0))
 	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 6), UDim2.new(0, 12, 1, -6))
 
+	local function applySideLightsVisibility()
+		local active = sideLightsEnabled and (not isMinimized)
+		borderLightGrad.Enabled = active
+		panelStroke.Enabled = not isMinimized
+		leftSideLight.Visible = active
+		rightSideLight.Visible = active
+	end
+
 	local function applyMinimizeState()
 		content.Visible = not isMinimized
 		headerFix.Visible = not isMinimized
 		rightHandle.Visible = not isMinimized
 		topHandle.Visible = not isMinimized
 		bottomHandle.Visible = not isMinimized
-		panelStroke.Enabled = not isMinimized
 		for _, sh in ipairs(shadows) do
 			sh.Visible = not isMinimized
 		end
+		applySideLightsVisibility()
 		minimizeBtn.Text = isMinimized and "+" or "-"
 		if isMinimized then
 			root.Size = UDim2.fromOffset(panelWidth, baseMinHeight)
@@ -827,12 +884,25 @@ function SimpleAutoGui.new(options)
 	local state = initialState
 	local customStatus = nil
 	local currentThemeName = "Default"
+	local currentAccentColor = DefaultTheme.Accent
+	local currentStrokeColor = DefaultTheme.Stroke
 	local currentTransparencyPercent = 0
 	local sliderFills = {}
 	local sliderRows = {}
 	local extraToggleRows = {}
 	local extraToggleStates = {}
 	local TAP_SLOP = 8
+
+	local function refreshSideLightColors()
+		borderLightGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, currentAccentColor),
+			ColorSequenceKeypoint.new(0.35, currentStrokeColor),
+			ColorSequenceKeypoint.new(0.7, currentAccentColor),
+			ColorSequenceKeypoint.new(1, currentStrokeColor),
+		})
+		leftSideLight.BackgroundColor3 = currentAccentColor
+		rightSideLight.BackgroundColor3 = currentAccentColor
+	end
 
 	local function bindSafeTap(targetFrame, actionBtn, onTap)
 		local lastClock = 0
@@ -890,6 +960,7 @@ function SimpleAutoGui.new(options)
 			Transparency = currentTransparencyPercent,
 			ShowToast = showToast,
 			ShowFloatingButton = showFloatingButton,
+			SideLights = sideLightsEnabled,
 		})
 	end
 
@@ -970,6 +1041,14 @@ function SimpleAutoGui.new(options)
 		notify(text)
 	end
 
+	function controller:SetSideLights(enabled, shouldSave)
+		sideLightsEnabled = enabled == true
+		applySideLightsVisibility()
+		if shouldSave ~= false then
+			saveSettingsNow()
+		end
+	end
+
 	function controller:SetSize(width, height, isManual)
 		panelWidth = math.clamp(tonumber(width) or panelWidth, minWidth, maxWidth)
 		if height then
@@ -978,7 +1057,7 @@ function SimpleAutoGui.new(options)
 				manualResizeActive = true
 			end
 		end
-		syncPanelHeight(false)
+		root.Size = UDim2.fromOffset(panelWidth, isMinimized and baseMinHeight or currentExpandedHeight)
 	end
 
 	function controller:FitToContent()
@@ -993,6 +1072,7 @@ function SimpleAutoGui.new(options)
 			currentThemeName = themeNameOrTable
 		end
 		if themeData.Accent then
+			currentAccentColor = themeData.Accent
 			accentBar.BackgroundColor3 = themeData.Accent
 			nextThemeBtn.BackgroundColor3 = themeData.Accent
 			opacityFill.BackgroundColor3 = themeData.Accent
@@ -1031,12 +1111,14 @@ function SimpleAutoGui.new(options)
 			end
 		end
 		if themeData.Stroke then
+			currentStrokeColor = themeData.Stroke
 			panelStroke.Color = themeData.Stroke
 			if profileCard then
 				local pStroke = profileCard:FindFirstChildOfClass("UIStroke")
 				if pStroke then pStroke.Color = themeData.Stroke end
 			end
 		end
+		refreshSideLightColors()
 		refreshTabVisual()
 		refreshChipVisual()
 		if shouldSave ~= false then
@@ -1454,6 +1536,20 @@ function SimpleAutoGui.new(options)
 				startPos.Y.Offset + delta.Y
 			)
 		end
+	end))
+
+	-- Animasi lampu berjalan & berdenyut di sisi UI
+	local lightPhase = 0
+	track(RunService.RenderStepped:Connect(function(dt)
+		if not gui.Parent then return end
+		if not sideLightsEnabled or isMinimized or not root.Visible then return end
+		lightPhase = (lightPhase + dt * 95) % 360
+		borderLightGrad.Rotation = lightPhase
+
+		local wave = (math.sin(os.clock() * 3.4) + 1) * 0.5
+		leftSideLight.BackgroundTransparency = 0.65 - wave * 0.52
+		rightSideLight.BackgroundTransparency = 0.25 + wave * 0.52
+		accentBar.BackgroundTransparency = 0.25 - wave * 0.25
 	end))
 
 	local initialTheme = (savedData and savedData.Theme) or options.Theme
