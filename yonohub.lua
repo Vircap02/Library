@@ -1503,6 +1503,35 @@ function YonohubGui.new(options)
 		end)
 	end
 
+	-- Registry item di mainPage agar tinggi & posisi Y selalu tersusun tanpa saling menindih
+	local mainPageItems = {}
+	local function registerMainItem(inst, baseHeight)
+		if inst and inst.Parent == mainPage then
+			table.insert(mainPageItems, {
+				frame = inst,
+				baseHeight = baseHeight or 0,
+			})
+		end
+	end
+
+	local function repositionMainItems()
+		local nextY = 0
+		for idx, item in ipairs(mainPageItems) do
+			if item.frame and item.frame.Parent then
+				item.frame.Position = UDim2.fromOffset(0, nextY)
+				local currentH = item.frame.Size.Y.Offset
+				if currentH <= 0 then
+					currentH = item.baseHeight or 0
+				end
+				nextY = nextY + currentH + (idx < #mainPageItems and 6 or 0)
+			end
+		end
+		mainContentHeight = nextY
+		if autoFitHeight and not manualResizeActive then
+			syncPanelHeight(true)
+		end
+	end
+
 	local sliderFills = {}
 	local sliderRows = {}
 	local sliderResetters = {}
@@ -1971,13 +2000,12 @@ function YonohubGui.new(options)
 		secOpts = secOpts or {}
 		local title = tostring(secOpts.Title or secOpts.Label or "Section")
 		local targetParent = secOpts.Tab == "Setting" and settingPage or mainPage
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 22
 
 		local secFrame = Instance.new("Frame")
 		secFrame.Name = "Section_" .. title
 		secFrame.Size = UDim2.new(1, -6, 0, rowHeight)
-		secFrame.Position = UDim2.fromOffset(0, yPos)
+		secFrame.Position = UDim2.fromOffset(0, 0)
 		secFrame.BackgroundColor3 = currentRowBgColor
 		secFrame.BackgroundTransparency = 0.25
 		secFrame.BorderSizePixel = 0
@@ -2000,10 +2028,8 @@ function YonohubGui.new(options)
 		secLabel.Parent = secFrame
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + rowHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(secFrame, rowHeight)
+			repositionMainItems()
 		end
 
 		return secFrame
@@ -2020,13 +2046,12 @@ function YonohubGui.new(options)
 		local onChanged = toggleOpts.OnChange
 		local targetParent = toggleOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 42
 
 		local tRow = Instance.new("Frame")
 		tRow.Name = "Toggle_" .. id
 		tRow.Size = UDim2.new(1, -6, 0, rowHeight)
-		tRow.Position = UDim2.fromOffset(0, yPos)
+		tRow.Position = UDim2.fromOffset(0, 0)
 		tRow.BackgroundColor3 = currentRowBgColor
 		tRow.BorderSizePixel = 0
 		tRow.ClipsDescendants = false
@@ -2110,10 +2135,8 @@ function YonohubGui.new(options)
 		end)
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + rowHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(tRow, rowHeight)
+			repositionMainItems()
 		end
 
 		return id
@@ -2131,13 +2154,12 @@ function YonohubGui.new(options)
 		local onClick = btnOpts.OnClick
 		local targetParent = btnOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 38
 
 		local aRow = Instance.new("Frame")
 		aRow.Name = "Button_" .. id
 		aRow.Size = UDim2.new(1, -6, 0, rowHeight)
-		aRow.Position = UDim2.fromOffset(0, yPos)
+		aRow.Position = UDim2.fromOffset(0, 0)
 		aRow.BackgroundColor3 = currentRowBgColor
 		aRow.BorderSizePixel = 0
 		aRow.ClipsDescendants = false
@@ -2193,10 +2215,8 @@ function YonohubGui.new(options)
 		end)
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + rowHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(aRow, rowHeight)
+			repositionMainItems()
 		end
 
 		return id
@@ -2212,14 +2232,13 @@ function YonohubGui.new(options)
 		local onClick = onceOpts.OnClick
 		local targetParent = onceOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 38
 		local triggered = false
 
 		local oRow = Instance.new("Frame")
 		oRow.Name = "Once_" .. id
 		oRow.Size = UDim2.new(1, -6, 0, rowHeight)
-		oRow.Position = UDim2.fromOffset(0, yPos)
+		oRow.Position = UDim2.fromOffset(0, 0)
 		oRow.BackgroundColor3 = currentRowBgColor
 		oRow.BorderSizePixel = 0
 		oRow.ClipsDescendants = false
@@ -2297,10 +2316,8 @@ function YonohubGui.new(options)
 		end)
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + rowHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(oRow, rowHeight)
+			repositionMainItems()
 		end
 
 		return {
@@ -2321,7 +2338,6 @@ function YonohubGui.new(options)
 		local targetParent = dropOpts.Tab == "Setting" and settingPage or mainPage
 
 		extraDropdownValues[id] = selectedVal
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local closedHeight = 40
 		local searchHeight = searchable and 24 or 0
 		local optionBtnHeight = 22
@@ -2331,7 +2347,7 @@ function YonohubGui.new(options)
 		local dContainer = Instance.new("Frame")
 		dContainer.Name = "Dropdown_" .. id
 		dContainer.Size = UDim2.new(1, -6, 0, closedHeight)
-		dContainer.Position = UDim2.fromOffset(0, yPos)
+		dContainer.Position = UDim2.fromOffset(0, 0)
 		dContainer.BackgroundColor3 = currentRowBgColor
 		dContainer.BorderSizePixel = 0
 		dContainer.ClipsDescendants = true
@@ -2395,7 +2411,7 @@ function YonohubGui.new(options)
 			searchBox.Font = Enum.Font.Gotham
 			searchBox.TextSize = 10
 			searchBox.BorderSizePixel = 0
-			searchBox.ZIndex = 6
+			searchBox.ZIndex = 22
 			searchBox.Parent = dContainer
 			addCorner(searchBox, 5)
 			addStroke(searchBox, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.25), 1)
@@ -2406,7 +2422,7 @@ function YonohubGui.new(options)
 		listHolder.Size = UDim2.new(1, -16, 0, #optionsList * (optionBtnHeight + 3))
 		listHolder.Position = UDim2.fromOffset(8, closedHeight + searchHeight + 4)
 		listHolder.BackgroundTransparency = 1
-		listHolder.ZIndex = 5
+		listHolder.ZIndex = 21
 		listHolder.Parent = dContainer
 
 		local listLayout = Instance.new("UIListLayout")
@@ -2415,7 +2431,6 @@ function YonohubGui.new(options)
 		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 		listLayout.Parent = listHolder
 
-		local prevTotalRowH = closedHeight
 		local optionEntries = {}
 
 		local function countVisibleOptions()
@@ -2435,18 +2450,19 @@ function YonohubGui.new(options)
 			local visibleCount = countVisibleOptions()
 			local bodyH = isOpen and (searchHeight + (visibleCount * (optionBtnHeight + 3)) + 6) or 0
 			local newRowH = closedHeight + bodyH
-			local deltaH = newRowH - prevTotalRowH
-			prevTotalRowH = newRowH
+
+			dContainer.ZIndex = isOpen and 20 or 4
+			listHolder.ZIndex = isOpen and 21 or 5
+			if searchBox then
+				searchBox.ZIndex = isOpen and 22 or 6
+			end
 
 			listHolder.Size = UDim2.new(1, -16, 0, visibleCount * (optionBtnHeight + 3))
 			dContainer.Size = UDim2.new(1, -6, 0, newRowH)
 			dBtn.Text = tostring(extraDropdownValues[id]) .. (isOpen and " ▴" or " ▾")
 
 			if targetParent == mainPage then
-				mainContentHeight += deltaH
-				if autoFitHeight and not manualResizeActive then
-					syncPanelHeight(true)
-				end
+				repositionMainItems()
 			end
 		end
 
@@ -2487,7 +2503,7 @@ function YonohubGui.new(options)
 			oItem.TextSize = 10
 			oItem.BorderSizePixel = 0
 			oItem.AutoButtonColor = false
-			oItem.ZIndex = 6
+			oItem.ZIndex = 22
 			oItem.Parent = listHolder
 			addCorner(oItem, 5)
 			addStroke(oItem, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1)
@@ -2521,10 +2537,8 @@ function YonohubGui.new(options)
 		end)
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + closedHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(dContainer, closedHeight)
+			repositionMainItems()
 		end
 
 		return id
@@ -2573,7 +2587,6 @@ function YonohubGui.new(options)
 
 		extraMultiDropdownValues[id] = getSelectedArray()
 
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local closedHeight = 40
 		local searchHeight = searchable and 24 or 0
 		local optionBtnHeight = 22
@@ -2583,7 +2596,7 @@ function YonohubGui.new(options)
 		local mdContainer = Instance.new("Frame")
 		mdContainer.Name = "MultiDropdown_" .. id
 		mdContainer.Size = UDim2.new(1, -6, 0, closedHeight)
-		mdContainer.Position = UDim2.fromOffset(0, yPos)
+		mdContainer.Position = UDim2.fromOffset(0, 0)
 		mdContainer.BackgroundColor3 = currentRowBgColor
 		mdContainer.BorderSizePixel = 0
 		mdContainer.ClipsDescendants = true
@@ -2647,7 +2660,7 @@ function YonohubGui.new(options)
 			searchBox.Font = Enum.Font.Gotham
 			searchBox.TextSize = 10
 			searchBox.BorderSizePixel = 0
-			searchBox.ZIndex = 6
+			searchBox.ZIndex = 22
 			searchBox.Parent = mdContainer
 			addCorner(searchBox, 5)
 			addStroke(searchBox, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.25), 1)
@@ -2658,7 +2671,7 @@ function YonohubGui.new(options)
 		listHolder.Size = UDim2.new(1, -16, 0, #optionsList * (optionBtnHeight + 3))
 		listHolder.Position = UDim2.fromOffset(8, closedHeight + searchHeight + 4)
 		listHolder.BackgroundTransparency = 1
-		listHolder.ZIndex = 5
+		listHolder.ZIndex = 21
 		listHolder.Parent = mdContainer
 
 		local listLayout = Instance.new("UIListLayout")
@@ -2668,7 +2681,6 @@ function YonohubGui.new(options)
 		listLayout.Parent = listHolder
 
 		local itemButtons = {}
-		local prevTotalRowH = closedHeight
 
 		local function formatSummary(arr)
 			if #arr == 0 then return "None" end
@@ -2713,18 +2725,19 @@ function YonohubGui.new(options)
 			local visibleCount = countVisibleMultiOptions()
 			local bodyH = isOpen and (searchHeight + (visibleCount * (optionBtnHeight + 3)) + 6) or 0
 			local newRowH = closedHeight + bodyH
-			local deltaH = newRowH - prevTotalRowH
-			prevTotalRowH = newRowH
+
+			mdContainer.ZIndex = isOpen and 20 or 4
+			listHolder.ZIndex = isOpen and 21 or 5
+			if searchBox then
+				searchBox.ZIndex = isOpen and 22 or 6
+			end
 
 			listHolder.Size = UDim2.new(1, -16, 0, visibleCount * (optionBtnHeight + 3))
 			mdContainer.Size = UDim2.new(1, -6, 0, newRowH)
 			refreshMultiVisual()
 
 			if targetParent == mainPage then
-				mainContentHeight += deltaH
-				if autoFitHeight and not manualResizeActive then
-					syncPanelHeight(true)
-				end
+				repositionMainItems()
 			end
 		end
 
@@ -2749,7 +2762,7 @@ function YonohubGui.new(options)
 			oItem.TextSize = 10
 			oItem.BorderSizePixel = 0
 			oItem.AutoButtonColor = false
-			oItem.ZIndex = 6
+			oItem.ZIndex = 22
 			oItem.Parent = listHolder
 			addCorner(oItem, 5)
 			addStroke(oItem, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1)
@@ -2798,10 +2811,8 @@ function YonohubGui.new(options)
 		refreshMultiVisual()
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + closedHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(mdContainer, closedHeight)
+			repositionMainItems()
 		end
 
 		return id
@@ -2828,14 +2839,13 @@ function YonohubGui.new(options)
 		local targetParent = kbOpts.Tab == "Setting" and settingPage or mainPage
 
 		extraKeybindValues[id] = currentKey
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 38
 		local listening = false
 
 		local kbRow = Instance.new("Frame")
 		kbRow.Name = "Keybind_" .. id
 		kbRow.Size = UDim2.new(1, -6, 0, rowHeight)
-		kbRow.Position = UDim2.fromOffset(0, yPos)
+		kbRow.Position = UDim2.fromOffset(0, 0)
 		kbRow.BackgroundColor3 = currentRowBgColor
 		kbRow.BorderSizePixel = 0
 		kbRow.ZIndex = 4
@@ -2944,10 +2954,8 @@ function YonohubGui.new(options)
 		end))
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + rowHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(kbRow, rowHeight)
+			repositionMainItems()
 		end
 
 		return id
@@ -2969,13 +2977,12 @@ function YonohubGui.new(options)
 		local text = labelOpts.Text or "Info"
 		local targetParent = labelOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 28
 
 		local lRow = Instance.new("Frame")
 		lRow.Name = "Label_" .. id
 		lRow.Size = UDim2.new(1, -6, 0, rowHeight)
-		lRow.Position = UDim2.fromOffset(0, yPos)
+		lRow.Position = UDim2.fromOffset(0, 0)
 		lRow.BackgroundColor3 = currentRowBgColor
 		lRow.BorderSizePixel = 0
 		lRow.ZIndex = 4
@@ -2998,10 +3005,8 @@ function YonohubGui.new(options)
 		lText.Parent = lRow
 
 		if targetParent == mainPage then
-			mainContentHeight = yPos + rowHeight
-			if autoFitHeight and not manualResizeActive then
-				syncPanelHeight(true)
-			end
+			registerMainItem(lRow, rowHeight)
+			repositionMainItems()
 		end
 
 		return {
@@ -3024,13 +3029,12 @@ function YonohubGui.new(options)
 		local onChange = sliderOpts.OnChange
 
 		sliderValues[id] = currentVal
-		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 36
 
 		local sRow = Instance.new("Frame")
 		sRow.Name = "Slider_" .. id
 		sRow.Size = UDim2.new(1, -6, 0, rowHeight)
-		sRow.Position = UDim2.fromOffset(0, yPos)
+		sRow.Position = UDim2.fromOffset(0, 0)
 		sRow.BackgroundColor3 = currentRowBgColor
 		sRow.BorderSizePixel = 0
 		sRow.ZIndex = 4
@@ -3113,10 +3117,8 @@ function YonohubGui.new(options)
 			end
 		end))
 
-		mainContentHeight = yPos + rowHeight
-		if autoFitHeight and not manualResizeActive then
-			syncPanelHeight(true)
-		end
+		registerMainItem(sRow, rowHeight)
+		repositionMainItems()
 
 		return id
 	end
