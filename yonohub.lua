@@ -1535,8 +1535,10 @@ function YonohubGui.new(options)
 	local sliderFills = {}
 	local sliderRows = {}
 	local sliderResetters = {}
+	local extraSliderSetters = {}
 	local extraToggleRows = {}
 	local extraToggleStates = {}
+	local extraToggleSetters = {}
 	local extraToggleResetters = {}
 	local activeGlowStrips = {}
 	local extraActionRows = {}
@@ -1544,18 +1546,21 @@ function YonohubGui.new(options)
 	local extraActionStrokes = {}
 	local extraOnceResetters = {}
 	local extraLabels = {}
+	local extraLabelSetters = {}
 	local extraSections = {}
 	local extraInputBoxes = {}
 	local extraDropdowns = {}
 	local extraDropdownValues = {}
 	local extraDropdownBtns = {}
 	local extraDropdownStrokes = {}
+	local extraDropdownOptionSetters = {}
 	local extraDropdownResetters = {}
 	local extraMultiDropdowns = {}
 	local extraMultiDropdownValues = {}
 	local extraMultiDropdownBtns = {}
 	local extraMultiDropdownStrokes = {}
 	local extraMultiDropdownRefreshers = {}
+	local extraMultiDropdownOptionSetters = {}
 	local extraMultiDropdownResetters = {}
 	local extraKeybinds = {}
 	local extraKeybindValues = {}
@@ -1970,6 +1975,55 @@ function YonohubGui.new(options)
 		end
 	end
 
+	-- === METHOD REALTIME HELPER ===
+	function controller:SetLabelText(idOrHandle, newText)
+		if type(idOrHandle) == "table" and type(idOrHandle.SetText) == "function" then
+			idOrHandle:SetText(newText)
+			return true
+		end
+		if type(idOrHandle) == "string" and extraLabelSetters[idOrHandle] then
+			extraLabelSetters[idOrHandle](tostring(newText))
+			return true
+		end
+		return false
+	end
+
+	function controller:SetToggleValue(id, newState, fireCallback)
+		local setter = extraToggleSetters[id]
+		if type(setter) == "function" then
+			setter(newState == true, fireCallback == true)
+			return true
+		end
+		return false
+	end
+
+	function controller:SetSliderValue(id, newVal, fireCallback)
+		local setter = extraSliderSetters[id]
+		if type(setter) == "function" then
+			setter(newVal, fireCallback == true)
+			return true
+		end
+		return false
+	end
+
+	function controller:SetDropdownOptions(id, newOptions, newDefault, fireCallback)
+		local setter = extraDropdownOptionSetters[id]
+		if type(setter) == "function" then
+			setter(newOptions, newDefault, fireCallback == true)
+			return true
+		end
+		return false
+	end
+
+	function controller:SetMultiDropdownOptions(id, newOptions, newDefaultList, fireCallback)
+		local setter = extraMultiDropdownOptionSetters[id]
+		if type(setter) == "function" then
+			setter(newOptions, newDefaultList, fireCallback == true)
+			return true
+		end
+		return false
+	end
+
 	function controller:ResetAll(fireCallbacks)
 		local shouldFire = fireCallbacks ~= false
 		controller:SetActiveState(initialState, shouldFire)
@@ -2113,25 +2167,31 @@ function YonohubGui.new(options)
 			extraToggleStates[id] = currentToggleState
 		end
 
-		paintToggle()
-		table.insert(activeGlowStrips, { strip = tGlow, getActive = function() return currentToggleState end })
-
-		bindSafeTap(tRow, tBtn, function(xPos)
-			currentToggleState = not currentToggleState
+		local function setToggleStateInternal(nextState, shouldNotify, shouldFire)
+			currentToggleState = nextState == true
 			paintToggle()
-			spawnRipple(tRippleClip, xPos)
-			notify(text .. (currentToggleState and (" " .. onText) or (" " .. offText)))
-			if type(onChanged) == "function" then
-				task.spawn(safeCall, onChanged, currentToggleState)
+			if shouldNotify then
+				notify(text .. (currentToggleState and (" " .. onText) or (" " .. offText)))
 			end
-		end)
-
-		table.insert(extraToggleResetters, function(shouldFire)
-			currentToggleState = defaultToggleState
-			paintToggle()
 			if shouldFire and type(onChanged) == "function" then
 				task.spawn(safeCall, onChanged, currentToggleState)
 			end
+		end
+
+		paintToggle()
+		table.insert(activeGlowStrips, { strip = tGlow, getActive = function() return currentToggleState end })
+
+		extraToggleSetters[id] = function(nextState, shouldFire)
+			setToggleStateInternal(nextState, false, shouldFire)
+		end
+
+		bindSafeTap(tRow, tBtn, function(xPos)
+			spawnRipple(tRippleClip, xPos)
+			setToggleStateInternal(not currentToggleState, true, true)
+		end)
+
+		table.insert(extraToggleResetters, function(shouldFire)
+			setToggleStateInternal(defaultToggleState, false, shouldFire)
 		end)
 
 		if targetParent == mainPage then
@@ -2330,7 +2390,11 @@ function YonohubGui.new(options)
 		dropOpts = dropOpts or {}
 		local id = dropOpts.Id or ("Dropdown_" .. tostring(os.clock()))
 		local labelStr = dropOpts.Label or "Select"
-		local optionsList = type(dropOpts.Options) == "table" and dropOpts.Options or { "Option 1", "Option 2" }
+		local initialOptions = type(dropOpts.Options) == "table" and dropOpts.Options or { "Option 1", "Option 2" }
+		local optionsList = {}
+		for _, v in ipairs(initialOptions) do
+			table.insert(optionsList, v)
+		end
 		local defaultVal = dropOpts.Default or optionsList[1] or "None"
 		local selectedVal = defaultVal
 		local searchable = dropOpts.Searchable ~= false
@@ -2482,6 +2546,72 @@ function YonohubGui.new(options)
 			end
 		end
 
+		local function rebuildDropdownOptions(newOpts, preferredVal, shouldFire)
+			if type(newOpts) ~= "table" then return end
+			for _, item in ipairs(optionEntries) do
+				if item.button and item.button.Parent then
+					item.button:Destroy()
+				end
+			end
+			table.clear(optionEntries)
+			table.clear(optionsList)
+			for _, v in ipairs(newOpts) do
+				table.insert(optionsList, v)
+			end
+
+			for idx, optVal in ipairs(optionsList) do
+				local oItem = Instance.new("TextButton")
+				oItem.Name = "Opt_" .. tostring(idx)
+				oItem.LayoutOrder = idx
+				oItem.Size = UDim2.new(1, 0, 0, optionBtnHeight)
+				oItem.BackgroundColor3 = currentHeaderBgColor or DefaultTheme.HeaderBg
+				oItem.Text = tostring(optVal)
+				oItem.TextColor3 = DefaultTheme.TextMain
+				oItem.Font = Enum.Font.GothamSemibold
+				oItem.TextSize = 10
+				oItem.BorderSizePixel = 0
+				oItem.AutoButtonColor = false
+				oItem.ZIndex = 22
+				oItem.Parent = listHolder
+				addCorner(oItem, 5)
+				addStroke(oItem, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1)
+				table.insert(extraDropdownBtns, oItem)
+				table.insert(optionEntries, { button = oItem, value = optVal })
+
+				attachButtonBounce(oItem, {
+					ScaleMultiplier = 0.85,
+					DownColor = Color3.fromRGB(42, 46, 62),
+					GetReleaseColor = function()
+						return currentHeaderBgColor or DefaultTheme.HeaderBg
+					end,
+				})
+
+				oItem.MouseButton1Click:Connect(function()
+					selectOption(optVal, true, true)
+				end)
+			end
+
+			local existsPreferred = false
+			for _, v in ipairs(optionsList) do
+				if v == preferredVal then
+					existsPreferred = true
+					break
+				end
+			end
+
+			local nextSelected = existsPreferred and preferredVal or (optionsList[1] or "None")
+			extraDropdownValues[id] = nextSelected
+			applyDropdownOpenState()
+
+			if shouldFire and type(onChanged) == "function" then
+				task.spawn(safeCall, onChanged, nextSelected)
+			end
+		end
+
+		extraDropdownOptionSetters[id] = function(newOpts, newDefault, shouldFire)
+			rebuildDropdownOptions(newOpts, newDefault, shouldFire)
+		end
+
 		if searchBox then
 			searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 				filterQuery = searchBox.Text
@@ -2491,37 +2621,7 @@ function YonohubGui.new(options)
 			end)
 		end
 
-		for idx, optVal in ipairs(optionsList) do
-			local oItem = Instance.new("TextButton")
-			oItem.Name = "Opt_" .. tostring(idx)
-			oItem.LayoutOrder = idx
-			oItem.Size = UDim2.new(1, 0, 0, optionBtnHeight)
-			oItem.BackgroundColor3 = currentHeaderBgColor or DefaultTheme.HeaderBg
-			oItem.Text = tostring(optVal)
-			oItem.TextColor3 = DefaultTheme.TextMain
-			oItem.Font = Enum.Font.GothamSemibold
-			oItem.TextSize = 10
-			oItem.BorderSizePixel = 0
-			oItem.AutoButtonColor = false
-			oItem.ZIndex = 22
-			oItem.Parent = listHolder
-			addCorner(oItem, 5)
-			addStroke(oItem, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1)
-			table.insert(extraDropdownBtns, oItem)
-			table.insert(optionEntries, { button = oItem, value = optVal })
-
-			attachButtonBounce(oItem, {
-				ScaleMultiplier = 0.85,
-				DownColor = Color3.fromRGB(42, 46, 62),
-				GetReleaseColor = function()
-					return currentHeaderBgColor or DefaultTheme.HeaderBg
-				end,
-			})
-
-			oItem.MouseButton1Click:Connect(function()
-				selectOption(optVal, true, true)
-			end)
-		end
+		rebuildDropdownOptions(optionsList, defaultVal, false)
 
 		dBtn.MouseButton1Click:Connect(function()
 			isOpen = not isOpen
@@ -2533,6 +2633,7 @@ function YonohubGui.new(options)
 		end)
 
 		table.insert(extraDropdownResetters, function(shouldFire)
+			rebuildDropdownOptions(initialOptions, defaultVal, false)
 			selectOption(defaultVal, false, shouldFire)
 		end)
 
@@ -2558,7 +2659,11 @@ function YonohubGui.new(options)
 		multiOpts = multiOpts or {}
 		local id = multiOpts.Id or ("MultiDropdown_" .. tostring(os.clock()))
 		local labelStr = multiOpts.Label or "Multi Select"
-		local optionsList = type(multiOpts.Options) == "table" and multiOpts.Options or { "Opt A", "Opt B", "Opt C" }
+		local initialOptions = type(multiOpts.Options) == "table" and multiOpts.Options or { "Opt A", "Opt B", "Opt C" }
+		local optionsList = {}
+		for _, v in ipairs(initialOptions) do
+			table.insert(optionsList, v)
+		end
 		local searchable = multiOpts.Searchable ~= false
 		local onChanged = multiOpts.OnChange
 		local targetParent = multiOpts.Tab == "Setting" and settingPage or mainPage
@@ -2741,6 +2846,82 @@ function YonohubGui.new(options)
 			end
 		end
 
+		local function rebuildMultiOptions(newOpts, newDefaultList, shouldFire)
+			if type(newOpts) ~= "table" then return end
+			for _, oItem in pairs(itemButtons) do
+				if oItem and oItem.Parent then
+					oItem:Destroy()
+				end
+			end
+			table.clear(itemButtons)
+			table.clear(optionsList)
+			for _, v in ipairs(newOpts) do
+				table.insert(optionsList, v)
+			end
+
+			local nextSelectedMap = {}
+			if type(newDefaultList) == "table" then
+				for _, v in ipairs(newDefaultList) do
+					nextSelectedMap[v] = true
+				end
+			else
+				for _, v in ipairs(optionsList) do
+					if selectedMap[v] then
+						nextSelectedMap[v] = true
+					end
+				end
+			end
+			table.clear(selectedMap)
+			for k, v in pairs(nextSelectedMap) do
+				selectedMap[k] = v
+			end
+
+			for idx, optVal in ipairs(optionsList) do
+				local oItem = Instance.new("TextButton")
+				oItem.Name = "MultiOpt_" .. tostring(idx)
+				oItem.LayoutOrder = idx
+				oItem.Size = UDim2.new(1, 0, 0, optionBtnHeight)
+				oItem.BackgroundColor3 = currentHeaderBgColor or DefaultTheme.HeaderBg
+				oItem.Text = tostring(optVal)
+				oItem.TextColor3 = DefaultTheme.TextMain
+				oItem.Font = Enum.Font.GothamSemibold
+				oItem.TextSize = 10
+				oItem.BorderSizePixel = 0
+				oItem.AutoButtonColor = false
+				oItem.ZIndex = 22
+				oItem.Parent = listHolder
+				addCorner(oItem, 5)
+				addStroke(oItem, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1)
+				itemButtons[optVal] = oItem
+
+				attachButtonBounce(oItem, {
+					ScaleMultiplier = 0.85,
+					DownColor = Color3.fromRGB(42, 46, 62),
+					GetReleaseColor = function()
+						return selectedMap[optVal] and currentAccentColor or (currentHeaderBgColor or DefaultTheme.HeaderBg)
+					end,
+				})
+
+				oItem.MouseButton1Click:Connect(function()
+					selectedMap[optVal] = not selectedMap[optVal]
+					local arr = getSelectedArray()
+					refreshMultiVisual()
+					if type(onChanged) == "function" then
+						task.spawn(safeCall, onChanged, arr)
+					end
+				end)
+			end
+
+			applyMultiOpenState()
+			if shouldFire and type(onChanged) == "function" then
+				task.spawn(safeCall, onChanged, getSelectedArray())
+			end
+		end
+
+		extraMultiDropdownOptionSetters[id] = function(newOpts, newDefaultList, shouldFire)
+			rebuildMultiOptions(newOpts, newDefaultList, shouldFire)
+		end
+
 		if searchBox then
 			searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 				filterQuery = searchBox.Text
@@ -2750,41 +2931,7 @@ function YonohubGui.new(options)
 			end)
 		end
 
-		for idx, optVal in ipairs(optionsList) do
-			local oItem = Instance.new("TextButton")
-			oItem.Name = "MultiOpt_" .. tostring(idx)
-			oItem.LayoutOrder = idx
-			oItem.Size = UDim2.new(1, 0, 0, optionBtnHeight)
-			oItem.BackgroundColor3 = currentHeaderBgColor or DefaultTheme.HeaderBg
-			oItem.Text = tostring(optVal)
-			oItem.TextColor3 = DefaultTheme.TextMain
-			oItem.Font = Enum.Font.GothamSemibold
-			oItem.TextSize = 10
-			oItem.BorderSizePixel = 0
-			oItem.AutoButtonColor = false
-			oItem.ZIndex = 22
-			oItem.Parent = listHolder
-			addCorner(oItem, 5)
-			addStroke(oItem, lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2), 1)
-			itemButtons[optVal] = oItem
-
-			attachButtonBounce(oItem, {
-				ScaleMultiplier = 0.85,
-				DownColor = Color3.fromRGB(42, 46, 62),
-				GetReleaseColor = function()
-					return selectedMap[optVal] and currentAccentColor or (currentHeaderBgColor or DefaultTheme.HeaderBg)
-				end,
-			})
-
-			oItem.MouseButton1Click:Connect(function()
-				selectedMap[optVal] = not selectedMap[optVal]
-				local arr = getSelectedArray()
-				refreshMultiVisual()
-				if type(onChanged) == "function" then
-					task.spawn(safeCall, onChanged, arr)
-				end
-			end)
-		end
+		rebuildMultiOptions(optionsList, multiOpts.Default, false)
 
 		mdBtn.MouseButton1Click:Connect(function()
 			isOpen = not isOpen
@@ -2796,19 +2943,17 @@ function YonohubGui.new(options)
 		end)
 
 		table.insert(extraMultiDropdownResetters, function(shouldFire)
-			table.clear(selectedMap)
+			local resetDefaults = {}
 			for k, v in pairs(defaultMap) do
-				selectedMap[k] = v
+				if v then
+					table.insert(resetDefaults, k)
+				end
 			end
+			isOpen = false
 			filterQuery = ""
 			if searchBox then searchBox.Text = "" end
-			refreshMultiVisual()
-			if shouldFire and type(onChanged) == "function" then
-				task.spawn(safeCall, onChanged, getSelectedArray())
-			end
+			rebuildMultiOptions(initialOptions, resetDefaults, shouldFire)
 		end)
-
-		refreshMultiVisual()
 
 		if targetParent == mainPage then
 			registerMainItem(mdContainer, closedHeight)
@@ -3004,6 +3149,12 @@ function YonohubGui.new(options)
 		lText.ZIndex = 5
 		lText.Parent = lRow
 
+		local function setLabelTextInternal(newText)
+			lText.Text = tostring(newText)
+		end
+
+		extraLabelSetters[id] = setLabelTextInternal
+
 		if targetParent == mainPage then
 			registerMainItem(lRow, rowHeight)
 			repositionMainItems()
@@ -3012,7 +3163,7 @@ function YonohubGui.new(options)
 		return {
 			Id = id,
 			SetText = function(_, newText)
-				lText.Text = tostring(newText)
+				setLabelTextInternal(newText)
 			end,
 		}
 	end
@@ -3075,7 +3226,7 @@ function YonohubGui.new(options)
 		table.insert(sliderFills, fillBar)
 
 		local function setSliderVal(val, shouldFire)
-			local clamped = math.clamp(math.floor(val + 0.5), minVal, maxVal)
+			local clamped = math.clamp(math.floor((tonumber(val) or minVal) + 0.5), minVal, maxVal)
 			local r = (maxVal > minVal) and ((clamped - minVal) / (maxVal - minVal)) or 0
 			fillBar.Size = UDim2.fromScale(r, 1)
 			sLabel.Text = text .. ": " .. tostring(clamped) .. suffix
@@ -3084,6 +3235,10 @@ function YonohubGui.new(options)
 			if shouldFire ~= false and type(onChange) == "function" then
 				safeCall(onChange, clamped)
 			end
+		end
+
+		extraSliderSetters[id] = function(val, shouldFire)
+			setSliderVal(val, shouldFire)
 		end
 
 		local draggingSlider = nil
