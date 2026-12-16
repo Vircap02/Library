@@ -4,10 +4,9 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local Stats = game:GetService("Stats")
-local VirtualUser = game:GetService("VirtualUser")
 
-local SimpleAutoGui = {}
-SimpleAutoGui.__index = SimpleAutoGui
+local YonohubGui = {}
+YonohubGui.__index = YonohubGui
 
 local DefaultTheme = {
 	PanelBg = Color3.fromRGB(18, 20, 26),
@@ -61,13 +60,12 @@ local ColorThemes = {
 }
 
 local ThemeOrder = { "Default", "Aurora", "Senja", "Lautan", "Neon" }
-local FpsPresets = { 60, 120, 240, 0 }
 
 local function safeCall(fn, ...)
 	if type(fn) ~= "function" then return end
 	local ok, err = pcall(fn, ...)
 	if not ok then
-		warn("[SimpleAutoGui Callback Error]:", tostring(err))
+		warn("[YonohubGui Callback Error]:", tostring(err))
 	end
 end
 
@@ -117,7 +115,6 @@ local function lightenColor(color, amount)
 	)
 end
 
--- Efek bounce tekan & lepas pada tombol (0.85x saat down, pantulan Bounce saat up)
 local function attachButtonBounce(btn, opts)
 	if not btn or not btn:IsA("GuiButton") then return end
 	opts = opts or {}
@@ -226,19 +223,6 @@ local function getPingMs()
 	return nil
 end
 
-local function applyFpsCap(capValue)
-	local num = tonumber(capValue) or 0
-	local target = (num <= 0) and 0 or math.clamp(num, 15, 999)
-	local applied = false
-	if type(setfpscap) == "function" then
-		local ok = pcall(setfpscap, target)
-		if ok then
-			applied = true
-		end
-	end
-	return applied, target
-end
-
 local function getEnvTable()
 	if type(getgenv) == "function" then
 		local ok, env = pcall(getgenv)
@@ -250,7 +234,7 @@ local function getEnvTable()
 end
 
 local function loadSavedSettings(saveKey)
-	local filePath = "SimpleAutoGui_" .. tostring(saveKey) .. ".json"
+	local filePath = "YonohubGui_" .. tostring(saveKey) .. ".json"
 	if type(isfile) == "function" and type(readfile) == "function" then
 		local okExists, exists = pcall(isfile, filePath)
 		if okExists and exists then
@@ -267,14 +251,14 @@ local function loadSavedSettings(saveKey)
 	end
 
 	local env = getEnvTable()
-	if env and type(env._SimpleAutoGuiSaved) == "table" and type(env._SimpleAutoGuiSaved[saveKey]) == "table" then
-		return env._SimpleAutoGuiSaved[saveKey]
+	if env and type(env._YonohubGuiSaved) == "table" and type(env._YonohubGuiSaved[saveKey]) == "table" then
+		return env._YonohubGuiSaved[saveKey]
 	end
 	return nil
 end
 
 local function persistSavedSettings(saveKey, data)
-	local filePath = "SimpleAutoGui_" .. tostring(saveKey) .. ".json"
+	local filePath = "YonohubGui_" .. tostring(saveKey) .. ".json"
 	local okEncode, encoded = pcall(function()
 		return HttpService:JSONEncode(data)
 	end)
@@ -284,8 +268,8 @@ local function persistSavedSettings(saveKey, data)
 
 	local env = getEnvTable()
 	if env then
-		env._SimpleAutoGuiSaved = env._SimpleAutoGuiSaved or {}
-		env._SimpleAutoGuiSaved[saveKey] = data
+		env._YonohubGuiSaved = env._YonohubGuiSaved or {}
+		env._YonohubGuiSaved[saveKey] = data
 	end
 end
 
@@ -360,21 +344,21 @@ local function createSlim3DToggleButton(parent, width, height, pos)
 	return btn, stroke, lip, topHighlight
 end
 
-function SimpleAutoGui.new(options)
+function YonohubGui.new(options)
 	options = options or {}
 
 	local player = options.Player or Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
-	local titleText = options.Title or "AUTO CONTROL"
+	local titleText = options.Title or "YONOHUB"
 	local idleSubtitle = options.Subtitle or "Ready"
-	local activeSubtitle = options.ActiveSubtitle or "Auto Play Active"
-	local initialState = options.InitialAutoPlay == true
+	local activeSubtitle = options.ActiveSubtitle or "Active"
+	local initialState = options.InitialActive == true
 	local onToggleCallback = options.OnToggle
 	local showToast = options.ShowToast ~= false
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
-	local footerText = "Yonohub"
+	local footerText = options.FooterText or "Yonohub"
 	local showFooter = options.ShowFooter ~= false
 	local mainTabName = options.MainTabName or "Main"
 	local settingTabName = options.SettingTabName or options.ThemeTabName or "Setting"
@@ -384,9 +368,6 @@ function SimpleAutoGui.new(options)
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
 	local autoFitHeight = options.AutoFitHeight == true
 	local sideLightsEnabled = options.SideLights ~= false
-	local antiAfkEnabled = true
-	local lowGfxEnabled = options.LowGraphics == true
-	local currentFpsCap = tonumber(options.FpsCap) or 0
 
 	local savedData = saveThemeEnabled and loadSavedSettings(saveKey) or nil
 	if savedData then
@@ -402,21 +383,15 @@ function SimpleAutoGui.new(options)
 		if type(savedData.ShowLiveStats) == "boolean" then
 			showLiveStats = savedData.ShowLiveStats
 		end
-		if type(savedData.LowGraphics) == "boolean" then
-			lowGfxEnabled = savedData.LowGraphics
-		end
-		if type(savedData.FpsCap) == "number" then
-			currentFpsCap = savedData.FpsCap
-		end
 	end
 
-	local existing = playerGui:FindFirstChild("SimpleAutoGui")
+	local existing = playerGui:FindFirstChild("YonohubGui")
 	if existing then
 		existing:Destroy()
 	end
 
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "SimpleAutoGui"
+	gui.Name = "YonohubGui"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
@@ -431,7 +406,7 @@ function SimpleAutoGui.new(options)
 	local startClock = os.clock()
 	local minWidth = 220
 	local maxWidth = 560
-	local minExpandedHeight = options.MinHeight or 170
+	local minExpandedHeight = options.MinHeight or 150
 	local maxExpandedHeight = options.MaxHeight or 660
 
 	local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
@@ -448,8 +423,8 @@ function SimpleAutoGui.new(options)
 	local profileHeight = showProfile and 46 or 0
 	local baseMinHeight = headerHeight
 
-	local mainContentHeight = 46
-	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32 + 6 + 32
+	local mainContentHeight = 0
+	local settingContentHeight = 82 + 6 + 38 + 6 + 38 + 6 + 32 + 6 + 32 + 6 + 32
 	local activeTabIndex = 1
 	local manualResizeActive = false
 
@@ -462,7 +437,7 @@ function SimpleAutoGui.new(options)
 	end
 
 	local function computeFittedHeight()
-		local activePageHeight = (activeTabIndex == 2) and settingContentHeight or mainContentHeight
+		local activePageHeight = (activeTabIndex == 2) and settingContentHeight or math.max(mainContentHeight, 24)
 		local total = headerHeight
 			+ contentPadTop
 			+ getLiveBarSpace()
@@ -857,12 +832,6 @@ function SimpleAutoGui.new(options)
 	settingPage.Parent = content
 	applyPageStrokePadding(settingPage)
 
-	local settingList = Instance.new("UIListLayout")
-	settingList.FillDirection = Enum.FillDirection.Vertical
-	settingList.Padding = UDim.new(0, 6)
-	settingList.SortOrder = Enum.SortOrder.LayoutOrder
-	settingList.Parent = settingPage
-
 	local currentThemeName = "Default"
 	local currentAccentColor = DefaultTheme.Accent
 	local currentStrokeColor = DefaultTheme.Stroke
@@ -902,51 +871,12 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	-- === ISI TAB 1: AUTO PLAY ROW ===
-	local row = Instance.new("Frame")
-	row.Name = "AutoPlayRow"
-	row.Size = UDim2.new(1, -6, 0, 46)
-	row.Position = UDim2.fromOffset(0, 0)
-	row.BackgroundColor3 = DefaultTheme.RowBg
-	row.BorderSizePixel = 0
-	row.ClipsDescendants = false
-	row.ZIndex = 4
-	row.Parent = mainPage
-	addCorner(row, 9)
-	local mainRowStroke = addStroke(row, lightenColor(DefaultTheme.Stroke, 0.2), 1.2)
-	table.insert(rowStrokesList, mainRowStroke)
-	local mainRippleClip = createRippleClip(row)
-
-	local mainGlowStrip = Instance.new("Frame")
-	mainGlowStrip.Name = "MainGlowStrip"
-	mainGlowStrip.Size = UDim2.new(0, 4, 1, -10)
-	mainGlowStrip.Position = UDim2.fromOffset(4, 5)
-	mainGlowStrip.BackgroundColor3 = lightenColor(DefaultTheme.Accent, 0.32)
-	mainGlowStrip.BackgroundTransparency = initialState and 0.15 or 1
-	mainGlowStrip.BorderSizePixel = 0
-	mainGlowStrip.ZIndex = 5
-	mainGlowStrip.Parent = row
-	addCorner(mainGlowStrip, 2)
-
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -94, 1, 0)
-	label.Position = UDim2.fromOffset(14, 0)
-	label.BackgroundTransparency = 1
-	label.Text = options.ToggleLabel or "Auto Play"
-	label.TextColor3 = DefaultTheme.TextMain
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Font = Enum.Font.GothamSemibold
-	label.TextSize = 13
-	label.ZIndex = 5
-	label.Parent = row
-
-	local btn, btnStroke, btnLip = createSlim3DToggleButton(row, 64, 26, UDim2.new(1, -74, 0.5, -14))
-
 	-- === ISI TAB 2: SETTING ===
 	local themeCard = Instance.new("Frame")
 	themeCard.Name = "ThemeCard"
 	themeCard.LayoutOrder = 1
 	themeCard.Size = UDim2.new(1, -6, 0, 82)
+	themeCard.Position = UDim2.fromOffset(0, 0)
 	themeCard.BackgroundColor3 = DefaultTheme.RowBg
 	themeCard.BorderSizePixel = 0
 	themeCard.ZIndex = 4
@@ -1047,6 +977,7 @@ function SimpleAutoGui.new(options)
 	opacityCard.Name = "OpacityCard"
 	opacityCard.LayoutOrder = 2
 	opacityCard.Size = UDim2.new(1, -6, 0, 38)
+	opacityCard.Position = UDim2.fromOffset(0, 88)
 	opacityCard.BackgroundColor3 = DefaultTheme.RowBg
 	opacityCard.BorderSizePixel = 0
 	opacityCard.ZIndex = 4
@@ -1087,6 +1018,7 @@ function SimpleAutoGui.new(options)
 	miscCard.Name = "MiscCard"
 	miscCard.LayoutOrder = 3
 	miscCard.Size = UDim2.new(1, -6, 0, 38)
+	miscCard.Position = UDim2.fromOffset(0, 132)
 	miscCard.BackgroundColor3 = DefaultTheme.RowBg
 	miscCard.BorderSizePixel = 0
 	miscCard.ZIndex = 4
@@ -1144,6 +1076,7 @@ function SimpleAutoGui.new(options)
 	extraSettingCard.Name = "ExtraSettingCard"
 	extraSettingCard.LayoutOrder = 4
 	extraSettingCard.Size = UDim2.new(1, -6, 0, 32)
+	extraSettingCard.Position = UDim2.fromOffset(0, 176)
 	extraSettingCard.BackgroundColor3 = DefaultTheme.RowBg
 	extraSettingCard.BorderSizePixel = 0
 	extraSettingCard.ZIndex = 4
@@ -1171,41 +1104,11 @@ function SimpleAutoGui.new(options)
 		lightenColor(DefaultTheme.Stroke, 0.25)
 	)
 
-	local gfxSettingCard = Instance.new("Frame")
-	gfxSettingCard.Name = "GfxSettingCard"
-	gfxSettingCard.LayoutOrder = 5
-	gfxSettingCard.Size = UDim2.new(1, -6, 0, 32)
-	gfxSettingCard.BackgroundColor3 = DefaultTheme.RowBg
-	gfxSettingCard.BorderSizePixel = 0
-	gfxSettingCard.ZIndex = 4
-	gfxSettingCard.Parent = settingPage
-	addCorner(gfxSettingCard, 8)
-	table.insert(rowStrokesList, addStroke(gfxSettingCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
-
-	local fpsCapBtn, fpsCapStroke = makeSettingActionBtn(
-		gfxSettingCard,
-		"FpsCapBtn",
-		UDim2.new(0.5, -11, 0, 22),
-		UDim2.fromOffset(8, 5),
-		"FPS: " .. (currentFpsCap > 0 and tostring(currentFpsCap) or "Uncap"),
-		DefaultTheme.HeaderBg,
-		lightenColor(DefaultTheme.Stroke, 0.25)
-	)
-
-	local lowGfxBtn, lowGfxStroke = makeSettingActionBtn(
-		gfxSettingCard,
-		"LowGfxBtn",
-		UDim2.new(0.5, -11, 0, 22),
-		UDim2.new(0.5, 3, 0, 5),
-		"Low GFX: " .. (lowGfxEnabled and "ON" or "OFF"),
-		DefaultTheme.HeaderBg,
-		lightenColor(DefaultTheme.Stroke, 0.25)
-	)
-
 	local statsSettingCard = Instance.new("Frame")
 	statsSettingCard.Name = "StatsSettingCard"
-	statsSettingCard.LayoutOrder = 6
+	statsSettingCard.LayoutOrder = 5
 	statsSettingCard.Size = UDim2.new(1, -6, 0, 32)
+	statsSettingCard.Position = UDim2.fromOffset(0, 214)
 	statsSettingCard.BackgroundColor3 = DefaultTheme.RowBg
 	statsSettingCard.BorderSizePixel = 0
 	statsSettingCard.ZIndex = 4
@@ -1235,8 +1138,9 @@ function SimpleAutoGui.new(options)
 
 	local resetAllCard = Instance.new("Frame")
 	resetAllCard.Name = "ResetAllCard"
-	resetAllCard.LayoutOrder = 7
+	resetAllCard.LayoutOrder = 6
 	resetAllCard.Size = UDim2.new(1, -6, 0, 32)
+	resetAllCard.Position = UDim2.fromOffset(0, 252)
 	resetAllCard.BackgroundColor3 = DefaultTheme.RowBg
 	resetAllCard.BorderSizePixel = 0
 	resetAllCard.ZIndex = 4
@@ -1259,8 +1163,6 @@ function SimpleAutoGui.new(options)
 		floatToggleBtn,
 		sideLightToggleBtn,
 		resetSizeBtn,
-		fpsCapBtn,
-		lowGfxBtn,
 		liveStatsToggleBtn,
 	}
 	local settingUtilityStrokes = {
@@ -1268,8 +1170,6 @@ function SimpleAutoGui.new(options)
 		floatToggleStroke,
 		sideLightToggleStroke,
 		resetSizeStroke,
-		fpsCapStroke,
-		lowGfxStroke,
 		liveStatsToggleStroke,
 	}
 
@@ -1327,8 +1227,7 @@ function SimpleAutoGui.new(options)
 		idLabel.Parent = profileCard
 	end
 
-	-- Footer bawah: "Yonohub" di pojok kiri bawah, "Anti AFK Active" di pojok kanan bawah
-	local footerFrame, footerLabel, antiAfkNoteLabel
+	local footerFrame, footerLabel, rightFooterLabel
 	if showFooter then
 		footerFrame = Instance.new("Frame")
 		footerFrame.Name = "FooterBar"
@@ -1353,19 +1252,19 @@ function SimpleAutoGui.new(options)
 		footerLabel.ZIndex = 6
 		footerLabel.Parent = footerFrame
 
-		antiAfkNoteLabel = Instance.new("TextLabel")
-		antiAfkNoteLabel.Name = "AntiAfkStatusNote"
-		antiAfkNoteLabel.Size = UDim2.new(0.5, -4, 1, 0)
-		antiAfkNoteLabel.Position = UDim2.new(0.5, 4, 0, 0)
-		antiAfkNoteLabel.BackgroundTransparency = 1
-		antiAfkNoteLabel.Text = "Anti AFK Active"
-		antiAfkNoteLabel.TextColor3 = lightenColor(DefaultTheme.Accent, 0.35)
-		antiAfkNoteLabel.TextXAlignment = Enum.TextXAlignment.Right
-		antiAfkNoteLabel.TextTruncate = Enum.TextTruncate.AtEnd
-		antiAfkNoteLabel.Font = Enum.Font.GothamBold
-		antiAfkNoteLabel.TextSize = 9
-		antiAfkNoteLabel.ZIndex = 6
-		antiAfkNoteLabel.Parent = footerFrame
+		rightFooterLabel = Instance.new("TextLabel")
+		rightFooterLabel.Name = "FooterRightNote"
+		rightFooterLabel.Size = UDim2.new(0.5, -4, 1, 0)
+		rightFooterLabel.Position = UDim2.new(0.5, 4, 0, 0)
+		rightFooterLabel.BackgroundTransparency = 1
+		rightFooterLabel.Text = options.RightFooterText or "UI Ready"
+		rightFooterLabel.TextColor3 = lightenColor(DefaultTheme.Accent, 0.35)
+		rightFooterLabel.TextXAlignment = Enum.TextXAlignment.Right
+		rightFooterLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		rightFooterLabel.Font = Enum.Font.GothamBold
+		rightFooterLabel.TextSize = 9
+		rightFooterLabel.ZIndex = 6
+		rightFooterLabel.Parent = footerFrame
 	end
 
 	local function makeResizeHandle(name, size, pos)
@@ -1397,7 +1296,7 @@ function SimpleAutoGui.new(options)
 	local bottomHandle = makeResizeHandle("ResizeBottom", UDim2.new(1, -24, 0, 6), UDim2.new(0, 12, 1, -6))
 
 	local minimizeToken = 0
-	local state = initialState
+	local hubActive = initialState
 	local customStatus = nil
 
 	local function refreshSideLightColors()
@@ -1409,8 +1308,8 @@ function SimpleAutoGui.new(options)
 		})
 		leftSideLight.BackgroundColor3 = currentAccentColor
 		rightSideLight.BackgroundColor3 = currentAccentColor
-		if antiAfkNoteLabel then
-			antiAfkNoteLabel.TextColor3 = lightenColor(currentAccentColor, 0.35)
+		if rightFooterLabel then
+			rightFooterLabel.TextColor3 = lightenColor(currentAccentColor, 0.35)
 		end
 	end
 
@@ -1424,7 +1323,7 @@ function SimpleAutoGui.new(options)
 
 	local function refreshMinimizedSubtext()
 		if not isMinimized then return end
-		local baseSub = customStatus or (state and activeSubtitle or idleSubtitle)
+		local baseSub = customStatus or (hubActive and activeSubtitle or idleSubtitle)
 		statusLabel.Text = ("%s • %s"):format(baseSub, formatDuration(os.clock() - startClock))
 	end
 
@@ -1468,7 +1367,7 @@ function SimpleAutoGui.new(options)
 				end)
 			end
 		else
-			statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
+			statusLabel.Text = customStatus or (hubActive and activeSubtitle or idleSubtitle)
 			if autoFitHeight and not manualResizeActive then
 				currentExpandedHeight = computeFittedHeight()
 			end
@@ -1529,38 +1428,6 @@ function SimpleAutoGui.new(options)
 		if not isMinimized and autoFitHeight and not manualResizeActive then
 			syncPanelHeight(true)
 		end
-	end
-
-	local savedLightingState = nil
-	local function applyLowGraphics(enabled)
-		lowGfxEnabled = enabled == true
-		lowGfxBtn.Text = "Low GFX: " .. (lowGfxEnabled and "ON" or "OFF")
-
-		local lighting = game:GetService("Lighting")
-		if lowGfxEnabled then
-			if not savedLightingState then
-				savedLightingState = {
-					GlobalShadows = lighting.GlobalShadows,
-					Brightness = lighting.Brightness,
-				}
-			end
-			pcall(function()
-				lighting.GlobalShadows = false
-				settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
-			end)
-		else
-			pcall(function()
-				if savedLightingState then
-					lighting.GlobalShadows = savedLightingState.GlobalShadows
-					lighting.Brightness = savedLightingState.Brightness
-				end
-				settings().Rendering.QualityLevel = Enum.QualityLevel.Automatic
-			end)
-		end
-	end
-
-	local function refreshFpsButtonText()
-		fpsCapBtn.Text = "FPS: " .. (currentFpsCap > 0 and tostring(currentFpsCap) or "Uncap")
 	end
 
 	minimizeBtn.MouseButton1Click:Connect(function()
@@ -1649,10 +1516,7 @@ function SimpleAutoGui.new(options)
 	local extraOnceResetters = {}
 	local extraLabels = {}
 	local extraSections = {}
-	local extraInputs = {}
 	local extraInputBoxes = {}
-	local extraInputStrokes = {}
-	local extraInputResetters = {}
 	local extraDropdowns = {}
 	local extraDropdownValues = {}
 	local extraDropdownBtns = {}
@@ -1729,8 +1593,6 @@ function SimpleAutoGui.new(options)
 			ShowFloatingButton = showFloatingButton,
 			SideLights = sideLightsEnabled,
 			ShowLiveStats = showLiveStats,
-			LowGraphics = lowGfxEnabled,
-			FpsCap = currentFpsCap,
 			PosXScale = savePositionEnabled and root.Position.X.Scale or nil,
 			PosXOffset = savePositionEnabled and root.Position.X.Offset or nil,
 			PosYScale = savePositionEnabled and root.Position.Y.Scale or nil,
@@ -1770,51 +1632,20 @@ function SimpleAutoGui.new(options)
 		activeThemeBadge.Text = "Active: " .. currentThemeName
 	end
 
-	table.insert(toggleStyleEntries, {
-		btn = btn,
-		stroke = btnStroke,
-		lip = btnLip,
-		rowStroke = mainRowStroke,
-		glowStrip = mainGlowStrip,
-		onText = "ON",
-		offText = "OFF",
-		getActive = function() return state end,
-	})
-
-	attachButtonBounce(btn, {
-		ScaleMultiplier = 0.85,
-		DownColor = Color3.fromRGB(42, 46, 62),
-		Lip = btnLip,
-		GetReleaseColor = function()
-			return state and currentAccentColor or (currentHeaderBgColor or DefaultTheme.OffBg)
-		end,
-	})
-
 	local function refreshVisual()
-		for _, entry in ipairs(toggleStyleEntries) do
-			if entry.btn == btn then
-				styleToggleState(entry, state)
-			end
-		end
-
 		if isMinimized then
 			refreshMinimizedSubtext()
 		else
-			statusLabel.Text = customStatus or (state and activeSubtitle or idleSubtitle)
+			statusLabel.Text = customStatus or (hubActive and activeSubtitle or idleSubtitle)
 		end
 
-		liveBadge.BackgroundColor3 = state and currentAccentColor or frame.BackgroundColor3
-		liveBadgeStroke.Color = state and lightenColor(currentAccentColor, 0.32) or (currentStrokeColor or DefaultTheme.Stroke)
-		liveDot.BackgroundColor3 = state and lightenColor(currentAccentColor, 0.65) or DefaultTheme.TextMuted
-		liveBadgeText.Text = state and "LIVE" or "IDLE"
+		liveBadge.BackgroundColor3 = hubActive and currentAccentColor or frame.BackgroundColor3
+		liveBadgeStroke.Color = hubActive and lightenColor(currentAccentColor, 0.32) or (currentStrokeColor or DefaultTheme.Stroke)
+		liveDot.BackgroundColor3 = hubActive and lightenColor(currentAccentColor, 0.65) or DefaultTheme.TextMuted
+		liveBadgeText.Text = hubActive and "LIVE" or "IDLE"
 	end
 
 	refreshVisual()
-	refreshFpsButtonText()
-	applyLowGraphics(lowGfxEnabled)
-	if currentFpsCap > 0 then
-		applyFpsCap(currentFpsCap)
-	end
 	refreshTabVisual()
 	refreshChipVisual()
 	applySideLightsVisibility()
@@ -1836,7 +1667,7 @@ function SimpleAutoGui.new(options)
 		ProfileCard = profileCard,
 		FooterFrame = footerFrame,
 		FooterLabel = footerLabel,
-		AntiAfkNoteLabel = antiAfkNoteLabel,
+		RightFooterLabel = rightFooterLabel,
 		Themes = ThemeOrder,
 	}
 
@@ -1845,36 +1676,15 @@ function SimpleAutoGui.new(options)
 		refreshTabVisual()
 	end
 
-	function controller:GetState()
-		return state
+	function controller:GetActiveState()
+		return hubActive
 	end
 
-	function controller:SetState(newState, fireCallback)
-		state = newState == true
+	function controller:SetActiveState(newState, fireCallback)
+		hubActive = newState == true
 		refreshVisual()
 		if fireCallback and type(onToggleCallback) == "function" then
-			task.spawn(safeCall, onToggleCallback, state)
-		end
-	end
-
-	function controller:GetAntiAFK()
-		return true
-	end
-
-	function controller:SetFpsCap(capValue, shouldSave)
-		local applied, target = applyFpsCap(capValue)
-		currentFpsCap = target
-		refreshFpsButtonText()
-		if shouldSave ~= false then
-			saveSettingsNow()
-		end
-		return applied, target
-	end
-
-	function controller:SetLowGraphics(enabled, shouldSave)
-		applyLowGraphics(enabled == true)
-		if shouldSave ~= false then
-			saveSettingsNow()
+			task.spawn(safeCall, onToggleCallback, hubActive)
 		end
 	end
 
@@ -1882,6 +1692,12 @@ function SimpleAutoGui.new(options)
 		footerText = tostring(newText or "Yonohub")
 		if footerLabel then
 			footerLabel.Text = footerText ~= "" and footerText or "Yonohub"
+		end
+	end
+
+	function controller:SetRightFooterText(newText)
+		if rightFooterLabel then
+			rightFooterLabel.Text = tostring(newText or "")
 		end
 	end
 
@@ -1968,9 +1784,6 @@ function SimpleAutoGui.new(options)
 			for _, mdStroke in ipairs(extraMultiDropdownStrokes) do
 				mdStroke.Color = lightenColor(themeData.Accent, 0.35)
 			end
-			for _, iStroke in ipairs(extraInputStrokes) do
-				iStroke.Color = lightenColor(themeData.Accent, 0.25)
-			end
 			for _, kStroke in ipairs(extraKeybindStrokes) do
 				kStroke.Color = lightenColor(themeData.Accent, 0.35)
 			end
@@ -2003,12 +1816,10 @@ function SimpleAutoGui.new(options)
 		end
 		if themeData.RowBg then
 			currentRowBgColor = themeData.RowBg
-			row.BackgroundColor3 = themeData.RowBg
 			themeCard.BackgroundColor3 = themeData.RowBg
 			opacityCard.BackgroundColor3 = themeData.RowBg
 			miscCard.BackgroundColor3 = themeData.RowBg
 			extraSettingCard.BackgroundColor3 = themeData.RowBg
-			gfxSettingCard.BackgroundColor3 = themeData.RowBg
 			statsSettingCard.BackgroundColor3 = themeData.RowBg
 			resetAllCard.BackgroundColor3 = themeData.RowBg
 			liveStatsBar.BackgroundColor3 = themeData.RowBg
@@ -2028,9 +1839,6 @@ function SimpleAutoGui.new(options)
 			end
 			for _, sec in ipairs(extraSections) do
 				sec.BackgroundColor3 = themeData.RowBg
-			end
-			for _, inp in ipairs(extraInputs) do
-				inp.BackgroundColor3 = themeData.RowBg
 			end
 			for _, dd in ipairs(extraDropdowns) do
 				dd.BackgroundColor3 = themeData.RowBg
@@ -2094,12 +1902,10 @@ function SimpleAutoGui.new(options)
 		frame.BackgroundTransparency = p
 		headerBar.BackgroundTransparency = p
 		headerFix.BackgroundTransparency = p
-		row.BackgroundTransparency = math.max(p, row.BackgroundTransparency)
 		themeCard.BackgroundTransparency = math.max(p, themeCard.BackgroundTransparency)
 		opacityCard.BackgroundTransparency = math.max(p, opacityCard.BackgroundTransparency)
 		miscCard.BackgroundTransparency = math.max(p, miscCard.BackgroundTransparency)
 		extraSettingCard.BackgroundTransparency = math.max(p, extraSettingCard.BackgroundTransparency)
-		gfxSettingCard.BackgroundTransparency = math.max(p, gfxSettingCard.BackgroundTransparency)
 		statsSettingCard.BackgroundTransparency = math.max(p, statsSettingCard.BackgroundTransparency)
 		resetAllCard.BackgroundTransparency = math.max(p, resetAllCard.BackgroundTransparency)
 		liveStatsBar.BackgroundTransparency = math.max(p, liveStatsBar.BackgroundTransparency)
@@ -2118,9 +1924,6 @@ function SimpleAutoGui.new(options)
 		for _, sec in ipairs(extraSections) do
 			sec.BackgroundTransparency = math.max(p, sec.BackgroundTransparency)
 		end
-		for _, inp in ipairs(extraInputs) do
-			inp.BackgroundTransparency = math.max(p, inp.BackgroundTransparency)
-		end
 		for _, dd in ipairs(extraDropdowns) do
 			dd.BackgroundTransparency = math.max(p, dd.BackgroundTransparency)
 		end
@@ -2138,10 +1941,9 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	-- Reset semua komponen interaktif ke nilai default
 	function controller:ResetAll(fireCallbacks)
 		local shouldFire = fireCallbacks ~= false
-		controller:SetState(initialState, shouldFire)
+		controller:SetActiveState(initialState, shouldFire)
 
 		for _, fn in ipairs(extraToggleResetters) do
 			fn(shouldFire)
@@ -2150,9 +1952,6 @@ function SimpleAutoGui.new(options)
 			fn(shouldFire)
 		end
 		for _, fn in ipairs(extraMultiDropdownResetters) do
-			fn(shouldFire)
-		end
-		for _, fn in ipairs(extraInputResetters) do
 			fn(shouldFire)
 		end
 		for _, fn in ipairs(extraKeybindResetters) do
@@ -2172,14 +1971,14 @@ function SimpleAutoGui.new(options)
 		secOpts = secOpts or {}
 		local title = tostring(secOpts.Title or secOpts.Label or "Section")
 		local targetParent = secOpts.Tab == "Setting" and settingPage or mainPage
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 22
 
 		local secFrame = Instance.new("Frame")
 		secFrame.Name = "Section_" .. title
 		secFrame.Size = UDim2.new(1, -6, 0, rowHeight)
 		secFrame.Position = UDim2.fromOffset(0, yPos)
-		secFrame.BackgroundColor3 = row.BackgroundColor3
+		secFrame.BackgroundColor3 = currentRowBgColor
 		secFrame.BackgroundTransparency = 0.25
 		secFrame.BorderSizePixel = 0
 		secFrame.ZIndex = 4
@@ -2221,14 +2020,14 @@ function SimpleAutoGui.new(options)
 		local onChanged = toggleOpts.OnChange
 		local targetParent = toggleOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 42
 
 		local tRow = Instance.new("Frame")
 		tRow.Name = "Toggle_" .. id
 		tRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		tRow.Position = UDim2.fromOffset(0, yPos)
-		tRow.BackgroundColor3 = row.BackgroundColor3
+		tRow.BackgroundColor3 = currentRowBgColor
 		tRow.BorderSizePixel = 0
 		tRow.ClipsDescendants = false
 		tRow.ZIndex = 4
@@ -2246,7 +2045,6 @@ function SimpleAutoGui.new(options)
 		tGlow.BackgroundTransparency = currentToggleState and 0.15 or 1
 		tGlow.BorderSizePixel = 0
 		tGlow.ZIndex = 5
-		tRow.Parent = targetParent
 		tGlow.Parent = tRow
 		addCorner(tGlow, 2)
 
@@ -2321,8 +2119,6 @@ function SimpleAutoGui.new(options)
 		return id
 	end
 
-	table.insert(activeGlowStrips, { strip = mainGlowStrip, getActive = function() return state end })
-
 	function controller:GetToggleValue(id)
 		return extraToggleStates[id]
 	end
@@ -2335,14 +2131,14 @@ function SimpleAutoGui.new(options)
 		local onClick = btnOpts.OnClick
 		local targetParent = btnOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 38
 
 		local aRow = Instance.new("Frame")
 		aRow.Name = "Button_" .. id
 		aRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		aRow.Position = UDim2.fromOffset(0, yPos)
-		aRow.BackgroundColor3 = row.BackgroundColor3
+		aRow.BackgroundColor3 = currentRowBgColor
 		aRow.BorderSizePixel = 0
 		aRow.ClipsDescendants = false
 		aRow.ZIndex = 4
@@ -2406,7 +2202,6 @@ function SimpleAutoGui.new(options)
 		return id
 	end
 
-	-- Tombol aksi sekali jalan (Once Button)
 	function controller:AddOnceButton(onceOpts)
 		onceOpts = onceOpts or {}
 		local id = onceOpts.Id or ("Once_" .. tostring(os.clock()))
@@ -2417,7 +2212,7 @@ function SimpleAutoGui.new(options)
 		local onClick = onceOpts.OnClick
 		local targetParent = onceOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 38
 		local triggered = false
 
@@ -2425,7 +2220,7 @@ function SimpleAutoGui.new(options)
 		oRow.Name = "Once_" .. id
 		oRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		oRow.Position = UDim2.fromOffset(0, yPos)
-		oRow.BackgroundColor3 = row.BackgroundColor3
+		oRow.BackgroundColor3 = currentRowBgColor
 		oRow.BorderSizePixel = 0
 		oRow.ClipsDescendants = false
 		oRow.ZIndex = 4
@@ -2514,7 +2309,6 @@ function SimpleAutoGui.new(options)
 		}
 	end
 
-	-- Dropdown pilihan opsi dengan fitur search/filter opsional
 	function controller:AddDropdown(dropOpts)
 		dropOpts = dropOpts or {}
 		local id = dropOpts.Id or ("Dropdown_" .. tostring(os.clock()))
@@ -2527,7 +2321,7 @@ function SimpleAutoGui.new(options)
 		local targetParent = dropOpts.Tab == "Setting" and settingPage or mainPage
 
 		extraDropdownValues[id] = selectedVal
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local closedHeight = 40
 		local searchHeight = searchable and 24 or 0
 		local optionBtnHeight = 22
@@ -2538,7 +2332,7 @@ function SimpleAutoGui.new(options)
 		dContainer.Name = "Dropdown_" .. id
 		dContainer.Size = UDim2.new(1, -6, 0, closedHeight)
 		dContainer.Position = UDim2.fromOffset(0, yPos)
-		dContainer.BackgroundColor3 = row.BackgroundColor3
+		dContainer.BackgroundColor3 = currentRowBgColor
 		dContainer.BorderSizePixel = 0
 		dContainer.ClipsDescendants = true
 		dContainer.ZIndex = 4
@@ -2746,7 +2540,6 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	-- Multi-select dropdown dengan fitur search/filter & indikator centang aktif
 	function controller:AddMultiDropdown(multiOpts)
 		multiOpts = multiOpts or {}
 		local id = multiOpts.Id or ("MultiDropdown_" .. tostring(os.clock()))
@@ -2780,7 +2573,7 @@ function SimpleAutoGui.new(options)
 
 		extraMultiDropdownValues[id] = getSelectedArray()
 
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local closedHeight = 40
 		local searchHeight = searchable and 24 or 0
 		local optionBtnHeight = 22
@@ -2791,7 +2584,7 @@ function SimpleAutoGui.new(options)
 		mdContainer.Name = "MultiDropdown_" .. id
 		mdContainer.Size = UDim2.new(1, -6, 0, closedHeight)
 		mdContainer.Position = UDim2.fromOffset(0, yPos)
-		mdContainer.BackgroundColor3 = row.BackgroundColor3
+		mdContainer.BackgroundColor3 = currentRowBgColor
 		mdContainer.BorderSizePixel = 0
 		mdContainer.ClipsDescendants = true
 		mdContainer.ZIndex = 4
@@ -3024,7 +2817,6 @@ function SimpleAutoGui.new(options)
 		end
 	end
 
-	-- Keybind picker interaktif
 	function controller:AddKeybind(kbOpts)
 		kbOpts = kbOpts or {}
 		local id = kbOpts.Id or ("Keybind_" .. tostring(os.clock()))
@@ -3036,7 +2828,7 @@ function SimpleAutoGui.new(options)
 		local targetParent = kbOpts.Tab == "Setting" and settingPage or mainPage
 
 		extraKeybindValues[id] = currentKey
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 38
 		local listening = false
 
@@ -3044,7 +2836,7 @@ function SimpleAutoGui.new(options)
 		kbRow.Name = "Keybind_" .. id
 		kbRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		kbRow.Position = UDim2.fromOffset(0, yPos)
-		kbRow.BackgroundColor3 = row.BackgroundColor3
+		kbRow.BackgroundColor3 = currentRowBgColor
 		kbRow.BorderSizePixel = 0
 		kbRow.ZIndex = 4
 		kbRow.Parent = targetParent
@@ -3177,14 +2969,14 @@ function SimpleAutoGui.new(options)
 		local text = labelOpts.Text or "Info"
 		local targetParent = labelOpts.Tab == "Setting" and settingPage or mainPage
 
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 28
 
 		local lRow = Instance.new("Frame")
 		lRow.Name = "Label_" .. id
 		lRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		lRow.Position = UDim2.fromOffset(0, yPos)
-		lRow.BackgroundColor3 = row.BackgroundColor3
+		lRow.BackgroundColor3 = currentRowBgColor
 		lRow.BorderSizePixel = 0
 		lRow.ZIndex = 4
 		lRow.Parent = targetParent
@@ -3232,14 +3024,14 @@ function SimpleAutoGui.new(options)
 		local onChange = sliderOpts.OnChange
 
 		sliderValues[id] = currentVal
-		local yPos = mainContentHeight + 6
+		local yPos = (mainContentHeight > 0) and (mainContentHeight + 6) or 0
 		local rowHeight = 36
 
 		local sRow = Instance.new("Frame")
 		sRow.Name = "Slider_" .. id
 		sRow.Size = UDim2.new(1, -6, 0, rowHeight)
 		sRow.Position = UDim2.fromOffset(0, yPos)
-		sRow.BackgroundColor3 = row.BackgroundColor3
+		sRow.BackgroundColor3 = currentRowBgColor
 		sRow.BorderSizePixel = 0
 		sRow.ZIndex = 4
 		sRow.Parent = mainPage
@@ -3354,10 +3146,6 @@ function SimpleAutoGui.new(options)
 	function controller:Destroy()
 		if isDestroyed then return end
 		isDestroyed = true
-		antiAfkEnabled = false
-		if lowGfxEnabled then
-			applyLowGraphics(false)
-		end
 		for _, conn in ipairs(connections) do
 			pcall(function()
 				conn:Disconnect()
@@ -3372,19 +3160,6 @@ function SimpleAutoGui.new(options)
 	function controller:Unload()
 		self:Destroy()
 	end
-
-	task.spawn(function()
-		while not isDestroyed do
-			task.wait(120)
-			if isDestroyed then break end
-			if antiAfkEnabled and player then
-				pcall(function()
-					VirtualUser:CaptureController()
-					VirtualUser:ClickButton2(Vector2.new())
-				end)
-			end
-		end
-	end)
 
 	local draggingOpacity = nil
 	local function applyOpacityX(xPos)
@@ -3432,22 +3207,6 @@ function SimpleAutoGui.new(options)
 		notify("Side Light: " .. (sideLightsEnabled and "ON" or "OFF"))
 	end)
 
-	fpsCapBtn.MouseButton1Click:Connect(function()
-		local curIdx = table.find(FpsPresets, currentFpsCap) or 4
-		local nextCap = FpsPresets[(curIdx % #FpsPresets) + 1]
-		local okCap, appliedCap = controller:SetFpsCap(nextCap, true)
-		if okCap then
-			notify("FPS Cap: " .. (appliedCap > 0 and tostring(appliedCap) or "Uncap"))
-		else
-			notify("FPS Cap: " .. (appliedCap > 0 and tostring(appliedCap) or "Uncap") .. " (executor tidak mendukung)")
-		end
-	end)
-
-	lowGfxBtn.MouseButton1Click:Connect(function()
-		controller:SetLowGraphics(not lowGfxEnabled, true)
-		notify("Low GFX: " .. (lowGfxEnabled and "ON" or "OFF"))
-	end)
-
 	liveStatsToggleBtn.MouseButton1Click:Connect(function()
 		controller:SetLiveStats(not showLiveStats, true)
 		notify("Stats: " .. (showLiveStats and "ON" or "OFF"))
@@ -3485,12 +3244,6 @@ function SimpleAutoGui.new(options)
 			end
 		end)
 	end
-
-	bindSafeTap(row, btn, function(xPos)
-		spawnRipple(mainRippleClip, xPos)
-		controller:SetState(not state, true)
-		notify((options.ToggleLabel or "Auto Play") .. (state and " ON" or " OFF"))
-	end)
 
 	local dragging, dragStart, startPos
 	headerBar.InputBegan:Connect(function(input)
@@ -3651,7 +3404,7 @@ function SimpleAutoGui.new(options)
 
 		local wave = (math.sin(os.clock() * 3.4) + 1) * 0.5
 
-		if state then
+		if hubActive then
 			liveDot.BackgroundTransparency = 0.1 + wave * 0.65
 		else
 			liveDot.BackgroundTransparency = 0.25 + wave * 0.35
@@ -3660,9 +3413,9 @@ function SimpleAutoGui.new(options)
 		if isMinimized then
 			lightPhase = (lightPhase + dt * 110) % 360
 			borderLightGrad.Rotation = lightPhase
-			accentBar.BackgroundColor3 = state and lightenColor(currentAccentColor, 0.32) or currentAccentColor
+			accentBar.BackgroundColor3 = hubActive and lightenColor(currentAccentColor, 0.32) or currentAccentColor
 			accentBar.BackgroundTransparency = 0.1 + wave * 0.35
-			statusLabel.TextColor3 = state and lightenColor(currentAccentColor, 0.32) or DefaultTheme.TextMuted
+			statusLabel.TextColor3 = hubActive and lightenColor(currentAccentColor, 0.32) or DefaultTheme.TextMuted
 			return
 		end
 
@@ -3761,4 +3514,4 @@ function SimpleAutoGui.new(options)
 	return controller
 end
 
-return SimpleAutoGui
+return YonohubGui
