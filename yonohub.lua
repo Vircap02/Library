@@ -4,6 +4,7 @@ local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local Stats = game:GetService("Stats")
+local CoreGui = game:GetService("CoreGui")
 
 local YonohubGui = {}
 YonohubGui.__index = YonohubGui
@@ -230,7 +231,57 @@ local function getEnvTable()
 			return env
 		end
 	end
-	return nil
+	return _G
+end
+
+local function resolveGuiParent(playerGui)
+	if type(gethui) == "function" then
+		local ok, hui = pcall(gethui)
+		if ok and typeof(hui) == "Instance" then
+			return hui
+		end
+	end
+	if CoreGui then
+		local ok = pcall(function()
+			local _ = CoreGui.Name
+		end)
+		if ok then
+			return CoreGui
+		end
+	end
+	return playerGui
+end
+
+local function applyGuiProtection(screenGui)
+	if syn and type(syn.protect_gui) == "function" then
+		pcall(syn.protect_gui, screenGui)
+	elseif type(protect_gui) == "function" then
+		pcall(protect_gui, screenGui)
+	end
+end
+
+local function cleanupExistingGuis(guiName, playerGui)
+	local targets = { playerGui }
+	if CoreGui then
+		table.insert(targets, CoreGui)
+	end
+	if type(gethui) == "function" then
+		local ok, hui = pcall(gethui)
+		if ok and typeof(hui) == "Instance" and not table.find(targets, hui) then
+			table.insert(targets, hui)
+		end
+	end
+
+	for _, parentObj in ipairs(targets) do
+		local ok, found = pcall(function()
+			return parentObj:FindFirstChild(guiName)
+		end)
+		if ok and found then
+			pcall(function()
+				found:Destroy()
+			end)
+		end
+	end
 end
 
 local function loadSavedSettings(saveKey)
@@ -369,6 +420,28 @@ function YonohubGui.new(options)
 	local autoFitHeight = options.AutoFitHeight == true
 	local sideLightsEnabled = options.SideLights ~= false
 	local centerOnStart = options.CenterOnStart ~= false
+	local antiDuplicateMode = options.AntiDuplicate or "replace" -- "replace" | "skip"
+
+	local env = getEnvTable()
+	env._YonohubGuiInstances = env._YonohubGuiInstances or {}
+
+	if antiDuplicateMode == "skip" then
+		local prevCtrl = env._YonohubGuiInstances[saveKey]
+		if prevCtrl and prevCtrl.ScreenGui and prevCtrl.ScreenGui.Parent then
+			prevCtrl:SetVisible(true)
+			prevCtrl:Notify("YonohubGui sudah aktif")
+			return prevCtrl
+		end
+	else
+		local prevCtrl = env._YonohubGuiInstances[saveKey]
+		if prevCtrl and type(prevCtrl.Destroy) == "function" then
+			pcall(function()
+				prevCtrl:Destroy()
+			end)
+		end
+		env._YonohubGuiInstances[saveKey] = nil
+		cleanupExistingGuis("YonohubGui", playerGui)
+	end
 
 	local savedData = saveThemeEnabled and loadSavedSettings(saveKey) or nil
 	if savedData then
@@ -386,16 +459,12 @@ function YonohubGui.new(options)
 		end
 	end
 
-	local existing = playerGui:FindFirstChild("YonohubGui")
-	if existing then
-		existing:Destroy()
-	end
-
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "YonohubGui"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = playerGui
+	applyGuiProtection(gui)
+	gui.Parent = resolveGuiParent(playerGui)
 
 	local connections = {}
 	local function track(conn)
@@ -454,7 +523,6 @@ function YonohubGui.new(options)
 	local currentExpandedHeight = options.Height and math.clamp(options.Height, minExpandedHeight, maxExpandedHeight) or deviceH
 	local isMinimized = false
 
-	-- Muncul tepat di tengah layar saat pertama kali execute jika centerOnStart aktif
 	local defaultPos = options.Position or (centerOnStart and UDim2.new(0.5, 0, 0.5, 0) or UDim2.fromOffset(14, math.max(14, math.floor((viewport.Y - currentExpandedHeight * initialScale) * 0.2))))
 	if not centerOnStart and savePositionEnabled and savedData and type(savedData.PosXScale) == "number" and type(savedData.PosXOffset) == "number" and type(savedData.PosYScale) == "number" and type(savedData.PosYOffset) == "number" then
 		defaultPos = UDim2.new(savedData.PosXScale, savedData.PosXOffset, savedData.PosYScale, savedData.PosYOffset)
@@ -1512,7 +1580,6 @@ function YonohubGui.new(options)
 		end)
 	end
 
-	-- Registry item di mainPage agar tinggi & posisi Y selalu tersusun tanpa saling menindih
 	local mainPageItems = {}
 	local function registerMainItem(inst, baseHeight)
 		if inst and inst.Parent == mainPage then
@@ -1984,7 +2051,6 @@ function YonohubGui.new(options)
 		end
 	end
 
-	-- === METHOD REALTIME HELPER ===
 	function controller:SetLabelText(idOrHandle, newText)
 		if type(idOrHandle) == "table" and type(idOrHandle.SetText) == "function" then
 			idOrHandle:SetText(newText)
@@ -3312,6 +3378,9 @@ function YonohubGui.new(options)
 	function controller:Destroy()
 		if isDestroyed then return end
 		isDestroyed = true
+		if env and env._YonohubGuiInstances and env._YonohubGuiInstances[saveKey] == controller then
+			env._YonohubGuiInstances[saveKey] = nil
+		end
 		for _, conn in ipairs(connections) do
 			pcall(function()
 				conn:Disconnect()
@@ -3669,6 +3738,9 @@ function YonohubGui.new(options)
 
 	gui.Destroying:Connect(function()
 		isDestroyed = true
+		if env and env._YonohubGuiInstances and env._YonohubGuiInstances[saveKey] == controller then
+			env._YonohubGuiInstances[saveKey] = nil
+		end
 		for _, conn in ipairs(connections) do
 			pcall(function()
 				conn:Disconnect()
@@ -3677,6 +3749,7 @@ function YonohubGui.new(options)
 		table.clear(connections)
 	end)
 
+	env._YonohubGuiInstances[saveKey] = controller
 	return controller
 end
 
