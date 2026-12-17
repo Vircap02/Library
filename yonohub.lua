@@ -368,6 +368,7 @@ function YonohubGui.new(options)
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
 	local autoFitHeight = options.AutoFitHeight == true
 	local sideLightsEnabled = options.SideLights ~= false
+	local centerOnStart = options.CenterOnStart ~= false
 
 	local savedData = saveThemeEnabled and loadSavedSettings(saveKey) or nil
 	if savedData then
@@ -453,8 +454,9 @@ function YonohubGui.new(options)
 	local currentExpandedHeight = options.Height and math.clamp(options.Height, minExpandedHeight, maxExpandedHeight) or deviceH
 	local isMinimized = false
 
-	local defaultPos = options.Position or UDim2.fromOffset(14, math.max(14, math.floor((viewport.Y - currentExpandedHeight * initialScale) * 0.2)))
-	if savePositionEnabled and savedData and type(savedData.PosXScale) == "number" and type(savedData.PosXOffset) == "number" and type(savedData.PosYScale) == "number" and type(savedData.PosYOffset) == "number" then
+	-- Muncul tepat di tengah layar saat pertama kali execute jika centerOnStart aktif
+	local defaultPos = options.Position or (centerOnStart and UDim2.new(0.5, 0, 0.5, 0) or UDim2.fromOffset(14, math.max(14, math.floor((viewport.Y - currentExpandedHeight * initialScale) * 0.2))))
+	if not centerOnStart and savePositionEnabled and savedData and type(savedData.PosXScale) == "number" and type(savedData.PosXOffset) == "number" and type(savedData.PosYScale) == "number" and type(savedData.PosYOffset) == "number" then
 		defaultPos = UDim2.new(savedData.PosXScale, savedData.PosXOffset, savedData.PosYScale, savedData.PosYOffset)
 	end
 
@@ -465,6 +467,7 @@ function YonohubGui.new(options)
 
 	local root = Instance.new("Frame")
 	root.Name = "RootPanel"
+	root.AnchorPoint = centerOnStart and Vector2.new(0.5, 0.5) or Vector2.new(0, 0)
 	root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
 	root.Position = defaultPos
 	root.BackgroundTransparency = 1
@@ -500,10 +503,16 @@ function YonohubGui.new(options)
 
 		local w = root.Size.X.Offset * s
 		local h = root.Size.Y.Offset * s
+		local ax = root.AnchorPoint.X * w
+		local ay = root.AnchorPoint.Y * h
 		local absX = root.Position.X.Scale * vp.X + root.Position.X.Offset
 		local absY = root.Position.Y.Scale * vp.Y + root.Position.Y.Offset
-		local clampedX = math.clamp(absX, 8, math.max(8, vp.X - w - 8))
-		local clampedY = math.clamp(absY, 8, math.max(8, vp.Y - h - 8))
+		local minX = 8 + ax
+		local maxX = math.max(minX, vp.X - w - 8 + ax)
+		local minY = 8 + ay
+		local maxY = math.max(minY, vp.Y - h - 8 + ay)
+		local clampedX = math.clamp(absX, minX, maxX)
+		local clampedY = math.clamp(absY, minY, maxY)
 		if math.abs(clampedX - absX) > 0.5 or math.abs(clampedY - absY) > 0.5 then
 			root.Position = UDim2.fromOffset(clampedX, clampedY)
 		end
