@@ -1555,6 +1555,10 @@ function Window:Tab(nama)
 	local Tab = {}
 	local function selesai(hasil)
 		jadwalTerapkan()
+		if type(hasil) == "table" then -- alias bahasa Inggris untuk objek elemen
+			hasil.Get, hasil.Destroy, hasil.SetVisible = hasil.Ambil, hasil.Hapus, hasil.Tampil
+			hasil.SetText, hasil.Refresh = hasil.Teks, hasil.Isi
+		end
 		return hasil
 	end
 	function Tab:Tombol(teks, aksi, jeda) return selesai(E.Tombol(hal, teks, aksi, jeda)) end
@@ -1579,12 +1583,17 @@ function Window:Tab(nama)
 		local W = {}
 		function W:Tombol(teks, aksi) return selesai(G:Tombol(teks, aksi)) end
 		function W:Saklar(teks, aksi, awal) return selesai(G:Saklar(teks, aksi, awal)) end
+		W.Button, W.Toggle = W.Tombol, W.Saklar
 		return W
 	end
 	function Tab:Pilih()
 		setelanTerbuka, aktifTab = false, tabObj
 		tampilkan(true)
 	end
+	-- Alias bahasa Inggris
+	Tab.Button, Tab.HoldButton, Tab.Toggle = Tab.Tombol, Tab.TombolTahan, Tab.Saklar
+	Tab.Textbox, Tab.Number, Tab.ColorPicker = Tab.Kotak, Tab.Angka, Tab.Warna
+	Tab.Section, Tab.Select = Tab.Bagian, Tab.Pilih
 	return Tab
 end
 
@@ -1643,6 +1652,12 @@ function Window:HapusConfig()
 	tulisConfig()
 end
 function Window:Tutup() tutupPanel() end
+
+-- Alias bahasa Inggris
+Window.Notify, Window.Select, Window.Settings, Window.Title = Window.Notif, Window.Pilih, Window.Pengaturan, Window.Judul
+Window.Close, Window.Show, Window.Hide, Window.Theme = Window.Tutup, Window.Tampil, Window.Sembunyi, Window.Tema
+Window.Save, Window.Load, Window.OnClose = Window.Simpan, Window.Ambil, Window.SaatTutup
+Window.Transparency, Window.Size, Window.Minimize = Window.Transparansi, Window.Ukuran, Window.Minimize
 
 return Window
 end
