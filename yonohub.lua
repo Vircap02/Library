@@ -1,7 +1,4 @@
--- Yonohub Pure-Code UI v2 (Full Merged + Rayfield-Compatible Adapter)
--- Fitur: 6 Tema, Slider Transparansi, Ukuran Responsif ½ Layar, Multi-Drag + Clamp Layar,
---        Toast Notify, Save/Load Config, Floating Button, Live Stats (FPS/Ping/Durasi)
-
+-- Yonohub Pure-Code UI v3 (User Profile Tracker + Floating Top Bar Minimize + Rayfield Adapter)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -261,7 +258,7 @@ function Yonohub.new(options)
 	self.Topbar = topbar
 
 	local titleLbl = Instance.new("TextLabel")
-	titleLbl.Size = UDim2.new(0.5, -12, 1, 0)
+	titleLbl.Size = UDim2.new(0.45, -12, 1, 0)
 	titleLbl.Position = UDim2.new(0, 12, 0, 0)
 	titleLbl.BackgroundTransparency = 1
 	titleLbl.Text = self.Title
@@ -274,7 +271,7 @@ function Yonohub.new(options)
 	self.TitleLabel = titleLbl
 
 	local subLbl = Instance.new("TextLabel")
-	subLbl.Size = UDim2.new(0.45, 0, 1, 0)
+	subLbl.Size = UDim2.new(0.35, 0, 1, 0)
 	subLbl.Position = UDim2.new(0, 12 + titleLbl.TextBounds.X + 8, 0, 0)
 	subLbl.BackgroundTransparency = 1
 	subLbl.Text = self.Subtitle
@@ -317,10 +314,10 @@ function Yonohub.new(options)
 	local closeBtn = makeTopBtn("✕", 68, self.Theme.Danger)
 
 	-- Sidebar (Tabs + draggable)
-	local sidebarWidth = math.clamp(math.floor(startW * 0.25), 110, 152)
+	local sidebarWidth = math.clamp(math.floor(startW * 0.25), 112, 156)
 	local sidebar = Instance.new("ScrollingFrame")
 	sidebar.Name = "Sidebar"
-	sidebar.Size = UDim2.new(0, sidebarWidth, 1, -70)
+	sidebar.Size = UDim2.new(0, sidebarWidth, 1, -76)
 	sidebar.Position = UDim2.new(0, 6, 0, 42)
 	sidebar.BackgroundColor3 = self.Theme.Surface
 	sidebar.BackgroundTransparency = math.min(0.85, self.Transparency + 0.06)
@@ -350,7 +347,7 @@ function Yonohub.new(options)
 	-- Content Area
 	local contentArea = Instance.new("Frame")
 	contentArea.Name = "ContentArea"
-	contentArea.Size = UDim2.new(1, -(sidebarWidth + 6), 1, -70)
+	contentArea.Size = UDim2.new(1, -(sidebarWidth + 6), 1, -76)
 	contentArea.Position = UDim2.new(0, sidebarWidth + 6, 0, 42)
 	contentArea.BackgroundTransparency = 1
 	contentArea.ClipsDescendants = true
@@ -358,11 +355,11 @@ function Yonohub.new(options)
 	contentArea.Parent = mainFrame
 	self.ContentArea = contentArea
 
-	-- Live Stats Status Bar (Bottom + draggable)
+	-- Bottom Bar: User Profile Tracker + Live Stats (FPS | Ping | Durasi)
 	local statusBar = Instance.new("Frame")
 	statusBar.Name = "StatusBar"
-	statusBar.Size = UDim2.new(1, -6, 0, 28)
-	statusBar.Position = UDim2.new(0, 6, 1, -28)
+	statusBar.Size = UDim2.new(1, -6, 0, 34)
+	statusBar.Position = UDim2.new(0, 6, 1, -34)
 	statusBar.BackgroundColor3 = self.Theme.Surface
 	statusBar.BackgroundTransparency = self.Transparency
 	statusBar.BorderSizePixel = 0
@@ -370,15 +367,53 @@ function Yonohub.new(options)
 	statusBar.Parent = mainFrame
 	self.StatusBar = statusBar
 
+	local avatarImg = Instance.new("ImageLabel")
+	avatarImg.Name = "UserAvatar"
+	avatarImg.Size = UDim2.fromOffset(24, 24)
+	avatarImg.Position = UDim2.new(0, 8, 0.5, -12)
+	avatarImg.BackgroundColor3 = self.Theme.SurfaceAlt
+	avatarImg.BorderSizePixel = 0
+	avatarImg.ZIndex = 4
+	avatarImg.Parent = statusBar
+	addCorner(avatarImg, 12)
+	local avatarStroke = addStroke(avatarImg, self.Theme.Accent, 1, 0.25)
+
+	task.spawn(function()
+		local ok, content = pcall(function()
+			return Players:GetUserThumbnailAsync(
+				LocalPlayer.UserId,
+				Enum.ThumbnailType.HeadShot,
+				Enum.ThumbnailSize.Size48x48
+			)
+		end)
+		if ok and content and avatarImg.Parent then
+			avatarImg.Image = content
+		end
+	end)
+
+	local userInfoLbl = Instance.new("TextLabel")
+	userInfoLbl.Name = "UserProfileLabel"
+	userInfoLbl.Size = UDim2.new(0.46, -38, 1, 0)
+	userInfoLbl.Position = UDim2.new(0, 38, 0, 0)
+	userInfoLbl.BackgroundTransparency = 1
+	userInfoLbl.Text = string.format("%s (@%s)", LocalPlayer.DisplayName, LocalPlayer.Name)
+	userInfoLbl.TextColor3 = self.Theme.Text
+	userInfoLbl.TextSize = 11
+	userInfoLbl.Font = Enum.Font.GothamBold
+	userInfoLbl.TextXAlignment = Enum.TextXAlignment.Left
+	userInfoLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	userInfoLbl.ZIndex = 4
+	userInfoLbl.Parent = statusBar
+
 	local statsLabel = Instance.new("TextLabel")
-	statsLabel.Size = UDim2.new(1, -28, 1, 0)
-	statsLabel.Position = UDim2.new(0, 10, 0, 0)
+	statsLabel.Size = UDim2.new(0.54, -22, 1, 0)
+	statsLabel.Position = UDim2.new(0.46, 0, 0, 0)
 	statsLabel.BackgroundTransparency = 1
-	statsLabel.Text = "FPS: 60 | Ping: 0ms | Durasi: 00:00"
+	statsLabel.Text = "FPS: 60 | Ping: 0ms | 00:00"
 	statsLabel.TextColor3 = self.Theme.SubText
 	statsLabel.TextSize = 11
 	statsLabel.Font = Enum.Font.GothamMedium
-	statsLabel.TextXAlignment = Enum.TextXAlignment.Left
+	statsLabel.TextXAlignment = Enum.TextXAlignment.Right
 	statsLabel.ZIndex = 4
 	statsLabel.Parent = statusBar
 	self.StatsLabel = statsLabel
@@ -386,8 +421,8 @@ function Yonohub.new(options)
 	-- Resize Handle (Bottom-Right)
 	local resizeHandle = Instance.new("TextButton")
 	resizeHandle.Name = "ResizeHandle"
-	resizeHandle.Size = UDim2.new(0, 20, 0, 20)
-	resizeHandle.Position = UDim2.new(1, -20, 1, -20)
+	resizeHandle.Size = UDim2.new(0, 18, 0, 18)
+	resizeHandle.Position = UDim2.new(1, -18, 1, -18)
 	resizeHandle.BackgroundColor3 = self.Theme.SurfaceAlt
 	resizeHandle.BackgroundTransparency = 0.2
 	resizeHandle.Text = "◢"
@@ -401,7 +436,7 @@ function Yonohub.new(options)
 	-- Settings Drawer
 	local drawer = Instance.new("Frame")
 	drawer.Name = "SettingsDrawer"
-	drawer.Size = UDim2.new(0, 230, 1, -70)
+	drawer.Size = UDim2.new(0, 230, 1, -76)
 	drawer.Position = UDim2.new(1, 0, 0, 42)
 	drawer.BackgroundColor3 = self.Theme.Surface
 	drawer.BackgroundTransparency = math.min(0.65, self.Transparency)
@@ -499,6 +534,55 @@ function Yonohub.new(options)
 	saveCfgBtn.Parent = drawer
 	addCorner(saveCfgBtn, 6)
 
+	-- Floating Top Bar when Minimized (Rayfield-style top pill bar)
+	local topPill = Instance.new("Frame")
+	topPill.Name = "FloatingTopBar"
+	topPill.Size = UDim2.fromOffset(290, 34)
+	topPill.Position = UDim2.fromOffset(
+		math.max(6, math.floor((vp.X - 290) / 2)),
+		10
+	)
+	topPill.BackgroundColor3 = self.Theme.Surface
+	topPill.BackgroundTransparency = math.max(0.04, self.Transparency)
+	topPill.BorderSizePixel = 0
+	topPill.Visible = false
+	topPill.ZIndex = 26
+	topPill.Parent = screenGui
+	self.FloatingTopBar = topPill
+	addCorner(topPill, 9)
+	local pillStroke = addStroke(topPill, self.Theme.Border, 1, 0.2)
+
+	local pillAccent = Instance.new("Frame")
+	pillAccent.Size = UDim2.new(0, 4, 1, 0)
+	pillAccent.BackgroundColor3 = self.Theme.Accent
+	pillAccent.BorderSizePixel = 0
+	pillAccent.ZIndex = 27
+	pillAccent.Parent = topPill
+
+	local pillLabel = Instance.new("TextButton")
+	pillLabel.Size = UDim2.new(1, -44, 1, 0)
+	pillLabel.Position = UDim2.new(0, 10, 0, 0)
+	pillLabel.BackgroundTransparency = 1
+	pillLabel.Text = self.Title .. "  •  Klik untuk buka"
+	pillLabel.TextColor3 = self.Theme.Text
+	pillLabel.TextSize = 11
+	pillLabel.Font = Enum.Font.GothamBold
+	pillLabel.TextXAlignment = Enum.TextXAlignment.Left
+	pillLabel.ZIndex = 28
+	pillLabel.Parent = topPill
+
+	local pillRestoreBtn = Instance.new("TextButton")
+	pillRestoreBtn.Size = UDim2.fromOffset(24, 24)
+	pillRestoreBtn.Position = UDim2.new(1, -30, 0.5, -12)
+	pillRestoreBtn.BackgroundColor3 = self.Theme.SurfaceAlt
+	pillRestoreBtn.Text = "▢"
+	pillRestoreBtn.TextColor3 = self.Theme.AccentGlow
+	pillRestoreBtn.TextSize = 12
+	pillRestoreBtn.Font = Enum.Font.GothamBold
+	pillRestoreBtn.ZIndex = 28
+	pillRestoreBtn.Parent = topPill
+	addCorner(pillRestoreBtn, 6)
+
 	local function applyTransparency(val)
 		self.Transparency = math.clamp(val, 0, 0.65)
 		mainFrame.BackgroundTransparency = self.Transparency
@@ -506,6 +590,7 @@ function Yonohub.new(options)
 		sidebar.BackgroundTransparency = math.min(0.85, self.Transparency + 0.06)
 		statusBar.BackgroundTransparency = self.Transparency
 		drawer.BackgroundTransparency = math.min(0.65, self.Transparency)
+		topPill.BackgroundTransparency = math.max(0.04, self.Transparency)
 		transFill.Size = UDim2.new(self.Transparency / 0.65, 0, 1, 0)
 		transLbl.Text = string.format("Transparansi: %d%%", math.round(self.Transparency * 100))
 	end
@@ -548,6 +633,9 @@ function Yonohub.new(options)
 		subLbl.TextColor3 = self.Theme.SubText
 		sidebar.BackgroundColor3 = self.Theme.Surface
 		statusBar.BackgroundColor3 = self.Theme.Surface
+		avatarImg.BackgroundColor3 = self.Theme.SurfaceAlt
+		avatarStroke.Color = self.Theme.Accent
+		userInfoLbl.TextColor3 = self.Theme.Text
 		statsLabel.TextColor3 = self.Theme.SubText
 		drawer.BackgroundColor3 = self.Theme.Surface
 		drawerTitle.TextColor3 = self.Theme.Text
@@ -560,6 +648,12 @@ function Yonohub.new(options)
 		resetSizeBtn.BackgroundColor3 = self.Theme.SurfaceAlt
 		resetSizeBtn.TextColor3 = self.Theme.Text
 		saveCfgBtn.BackgroundColor3 = self.Theme.Accent
+		topPill.BackgroundColor3 = self.Theme.Surface
+		pillStroke.Color = self.Theme.Border
+		pillAccent.BackgroundColor3 = self.Theme.Accent
+		pillLabel.TextColor3 = self.Theme.Text
+		pillRestoreBtn.BackgroundColor3 = self.Theme.SurfaceAlt
+		pillRestoreBtn.TextColor3 = self.Theme.AccentGlow
 
 		for _, tab in ipairs(self.Tabs) do
 			if tab.ApplyTheme then
@@ -599,8 +693,8 @@ function Yonohub.new(options)
 	-- Toast Notification Container
 	local toastHolder = Instance.new("Frame")
 	toastHolder.Name = "ToastHolder"
-	toastHolder.Size = UDim2.new(0, 290, 1, -24)
-	toastHolder.Position = UDim2.new(1, -302, 0, 12)
+	toastHolder.Size = UDim2.new(0, 290, 1, -56)
+	toastHolder.Position = UDim2.new(1, -302, 0, 48)
 	toastHolder.BackgroundTransparency = 1
 	toastHolder.ZIndex = 30
 	toastHolder.Parent = screenGui
@@ -612,34 +706,17 @@ function Yonohub.new(options)
 	toastLayout.Parent = toastHolder
 	self.ToastHolder = toastHolder
 
-	-- Floating 3D-Bounce Button
-	local floatBtn = Instance.new("TextButton")
-	floatBtn.Name = "FloatingButton"
-	floatBtn.Size = UDim2.fromOffset(52, 52)
-	floatBtn.Position = UDim2.new(0, 22, 0.5, -26)
-	floatBtn.BackgroundColor3 = self.Theme.Accent
-	floatBtn.Text = string.sub(self.Title, 1, 2):upper()
-	floatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	floatBtn.TextSize = 15
-	floatBtn.Font = Enum.Font.GothamBlack
-	floatBtn.Visible = false
-	floatBtn.ZIndex = 25
-	floatBtn.Parent = screenGui
-	self.FloatingButton = floatBtn
-	addCorner(floatBtn, 26)
-	addStroke(floatBtn, self.Theme.AccentGlow, 2, 0.15)
-
 	local function setPanelVisible(visible)
 		if visible then
 			mainFrame.Visible = true
-			floatBtn.Visible = false
+			topPill.Visible = false
 		else
 			drawer.Visible = false
 			mainFrame.Visible = false
-			floatBtn.Visible = true
-			floatBtn.Size = UDim2.fromOffset(42, 42)
-			TweenService:Create(floatBtn, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Size = UDim2.fromOffset(52, 52)
+			topPill.Visible = true
+			topPill.Size = UDim2.fromOffset(260, 30)
+			TweenService:Create(topPill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = UDim2.fromOffset(290, 34)
 			}):Play()
 		end
 	end
@@ -662,7 +739,11 @@ function Yonohub.new(options)
 		self:Destroy()
 	end)
 
-	floatBtn.MouseButton1Click:Connect(function()
+	pillLabel.MouseButton1Click:Connect(function()
+		setPanelVisible(true)
+	end)
+
+	pillRestoreBtn.MouseButton1Click:Connect(function()
 		setPanelVisible(true)
 	end)
 
@@ -672,7 +753,7 @@ function Yonohub.new(options)
 	makeDraggable(statusBar, mainFrame, closeDrawer)
 	makeDraggable(sideLight, mainFrame, closeDrawer)
 	makeDraggable(sidebar, mainFrame, closeDrawer)
-	makeDraggable(floatBtn, floatBtn)
+	makeDraggable(topPill, topPill)
 
 	-- Resizing Main Window
 	local resizing = false
@@ -736,7 +817,7 @@ function Yonohub.new(options)
 		local totalSec = math.floor(os.clock() - self.StartTime)
 		local mins = math.floor(totalSec / 60)
 		local secs = totalSec % 60
-		statsLabel.Text = string.format("FPS: %d | Ping: %dms | Durasi: %02d:%02d", currentFps, pingMs, mins, secs)
+		statsLabel.Text = string.format("FPS: %d | Ping: %dms | %02d:%02d", currentFps, pingMs, mins, secs)
 	end)
 	table.insert(self.Connections, renderConn)
 
