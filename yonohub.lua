@@ -1,4 +1,7 @@
--- Yonohub Pure-Code UI + Rayfield-Compatible Adapter
+-- Yonohub Pure-Code UI v2 (Full Merged + Rayfield-Compatible Adapter)
+-- Fitur: 6 Tema, Slider Transparansi, Ukuran Responsif ½ Layar, Multi-Drag + Clamp Layar,
+--        Toast Notify, Save/Load Config, Floating Button, Live Stats (FPS/Ping/Durasi)
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -9,7 +12,6 @@ local Stats = game:GetService("Stats")
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
--- Cleanup old GUI if re-executed
 local existingGui = PlayerGui:FindFirstChild("YonohubUI")
 if existingGui then
 	existingGui:Destroy()
@@ -55,7 +57,74 @@ local Themes = {
 		Warning = Color3.fromRGB(245, 178, 58),
 		Danger = Color3.fromRGB(238, 82, 95),
 	},
+	Ocean = {
+		Background = Color3.fromRGB(11, 20, 28),
+		Surface = Color3.fromRGB(17, 30, 42),
+		SurfaceAlt = Color3.fromRGB(24, 42, 58),
+		Accent = Color3.fromRGB(34, 184, 207),
+		AccentGlow = Color3.fromRGB(92, 214, 232),
+		Text = Color3.fromRGB(232, 247, 252),
+		SubText = Color3.fromRGB(140, 175, 192),
+		Border = Color3.fromRGB(38, 64, 84),
+		Success = Color3.fromRGB(56, 198, 130),
+		Warning = Color3.fromRGB(245, 178, 58),
+		Danger = Color3.fromRGB(238, 82, 95),
+	},
+	Violet = {
+		Background = Color3.fromRGB(19, 15, 28),
+		Surface = Color3.fromRGB(28, 22, 42),
+		SurfaceAlt = Color3.fromRGB(38, 30, 56),
+		Accent = Color3.fromRGB(168, 108, 255),
+		AccentGlow = Color3.fromRGB(198, 152, 255),
+		Text = Color3.fromRGB(245, 238, 255),
+		SubText = Color3.fromRGB(168, 154, 196),
+		Border = Color3.fromRGB(58, 46, 84),
+		Success = Color3.fromRGB(56, 198, 130),
+		Warning = Color3.fromRGB(245, 178, 58),
+		Danger = Color3.fromRGB(238, 82, 95),
+	},
+	Mono = {
+		Background = Color3.fromRGB(18, 18, 18),
+		Surface = Color3.fromRGB(28, 28, 28),
+		SurfaceAlt = Color3.fromRGB(40, 40, 40),
+		Accent = Color3.fromRGB(220, 220, 220),
+		AccentGlow = Color3.fromRGB(255, 255, 255),
+		Text = Color3.fromRGB(242, 242, 242),
+		SubText = Color3.fromRGB(160, 160, 160),
+		Border = Color3.fromRGB(62, 62, 62),
+		Success = Color3.fromRGB(56, 198, 130),
+		Warning = Color3.fromRGB(245, 178, 58),
+		Danger = Color3.fromRGB(238, 82, 95),
+	},
 }
+
+local ThemeOrder = { "Midnight", "Emerald", "Crimson", "Ocean", "Violet", "Mono" }
+
+local function getViewportSize()
+	local cam = workspace.CurrentCamera
+	if cam then
+		return cam.ViewportSize
+	end
+	return Vector2.new(1280, 720)
+end
+
+local function computeResponsiveSize()
+	local vp = getViewportSize()
+	local w = math.clamp(math.floor(vp.X * 0.54), 340, 680)
+	local h = math.clamp(math.floor(vp.Y * 0.58), 240, 440)
+	w = math.min(w, math.max(260, vp.X - 24))
+	h = math.min(h, math.max(200, vp.Y - 24))
+	return UDim2.fromOffset(w, h)
+end
+
+local function clampPositionToViewport(targetFrame, desiredX, desiredY)
+	local vp = getViewportSize()
+	local absSize = targetFrame.AbsoluteSize
+	local margin = 6
+	local maxX = math.max(margin, vp.X - absSize.X - margin)
+	local maxY = math.max(margin, vp.Y - absSize.Y - margin)
+	return math.clamp(desiredX, margin, maxX), math.clamp(desiredY, margin, maxY)
+end
 
 local function addCorner(inst, radius)
 	local c = Instance.new("UICorner")
@@ -84,7 +153,7 @@ local function makeDraggable(dragHandle, targetFrame, onDragStart)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
 			dragStart = input.Position
-			startPos = targetFrame.Position
+			startPos = targetFrame.AbsolutePosition
 			if onDragStart then
 				onDragStart()
 			end
@@ -106,12 +175,12 @@ local function makeDraggable(dragHandle, targetFrame, onDragStart)
 	UserInputService.InputChanged:Connect(function(input)
 		if dragging and input == dragInput then
 			local delta = input.Position - dragStart
-			targetFrame.Position = UDim2.new(
-				startPos.X.Scale,
-				startPos.X.Offset + delta.X,
-				startPos.Y.Scale,
-				startPos.Y.Offset + delta.Y
+			local nextX, nextY = clampPositionToViewport(
+				targetFrame,
+				startPos.X + delta.X,
+				startPos.Y + delta.Y
 			)
+			targetFrame.Position = UDim2.fromOffset(nextX, nextY)
 		end
 	end)
 end
@@ -127,10 +196,10 @@ function Yonohub.new(options)
 	self.Subtitle = options.Subtitle or "Pure Instance UI"
 	self.ThemeName = Themes[options.Theme] and options.Theme or "Midnight"
 	self.Theme = Themes[self.ThemeName]
-	self.Transparency = math.clamp(options.Transparency or 0.04, 0, 0.7)
+	self.Transparency = math.clamp(options.Transparency or 0.08, 0, 0.65)
 	self.ToggleKey = options.ToggleKey or Enum.KeyCode.RightControl
-	self.DefaultSize = options.Size or UDim2.fromOffset(620, 390)
-	self.MinSize = Vector2.new(440, 280)
+	self.DefaultSize = options.Size or computeResponsiveSize()
+	self.MinSize = Vector2.new(300, 220)
 	self.MaxSize = Vector2.new(980, 680)
 	self.ConfigFolder = options.ConfigFolder or "YonohubConfigs"
 	self.ConfigFile = (options.ConfigFile or "default") .. ".json"
@@ -147,11 +216,16 @@ function Yonohub.new(options)
 	screenGui.Parent = PlayerGui
 	self.ScreenGui = screenGui
 
-	-- Main Window
+	local vp = getViewportSize()
+	local startW = self.DefaultSize.X.Offset
+	local startH = self.DefaultSize.Y.Offset
 	local mainFrame = Instance.new("Frame")
 	mainFrame.Name = "MainFrame"
 	mainFrame.Size = self.DefaultSize
-	mainFrame.Position = UDim2.new(0.5, -self.DefaultSize.X.Offset / 2, 0.5, -self.DefaultSize.Y.Offset / 2)
+	mainFrame.Position = UDim2.fromOffset(
+		math.max(6, math.floor((vp.X - startW) / 2)),
+		math.max(6, math.floor((vp.Y - startH) / 2))
+	)
 	mainFrame.BackgroundColor3 = self.Theme.Background
 	mainFrame.BackgroundTransparency = self.Transparency
 	mainFrame.BorderSizePixel = 0
@@ -163,10 +237,10 @@ function Yonohub.new(options)
 	local mainStroke = addStroke(mainFrame, self.Theme.Border, 1, 0.2)
 	self.MainStroke = mainStroke
 
-	-- Side Accent Light Strip
+	-- Side Accent Light Strip (draggable)
 	local sideLight = Instance.new("Frame")
 	sideLight.Name = "SideLight"
-	sideLight.Size = UDim2.new(0, 4, 1, 0)
+	sideLight.Size = UDim2.new(0, 6, 1, 0)
 	sideLight.Position = UDim2.new(0, 0, 0, 0)
 	sideLight.BackgroundColor3 = self.Theme.Accent
 	sideLight.BorderSizePixel = 0
@@ -177,8 +251,8 @@ function Yonohub.new(options)
 	-- Topbar
 	local topbar = Instance.new("Frame")
 	topbar.Name = "Topbar"
-	topbar.Size = UDim2.new(1, -4, 0, 44)
-	topbar.Position = UDim2.new(0, 4, 0, 0)
+	topbar.Size = UDim2.new(1, -6, 0, 42)
+	topbar.Position = UDim2.new(0, 6, 0, 0)
 	topbar.BackgroundColor3 = self.Theme.Surface
 	topbar.BackgroundTransparency = self.Transparency
 	topbar.BorderSizePixel = 0
@@ -188,11 +262,11 @@ function Yonohub.new(options)
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.Size = UDim2.new(0.5, -12, 1, 0)
-	titleLbl.Position = UDim2.new(0, 14, 0, 0)
+	titleLbl.Position = UDim2.new(0, 12, 0, 0)
 	titleLbl.BackgroundTransparency = 1
 	titleLbl.Text = self.Title
 	titleLbl.TextColor3 = self.Theme.Text
-	titleLbl.TextSize = 15
+	titleLbl.TextSize = 14
 	titleLbl.Font = Enum.Font.GothamBold
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.ZIndex = 4
@@ -201,7 +275,7 @@ function Yonohub.new(options)
 
 	local subLbl = Instance.new("TextLabel")
 	subLbl.Size = UDim2.new(0.45, 0, 1, 0)
-	subLbl.Position = UDim2.new(0, 14 + titleLbl.TextBounds.X + 8, 0, 0)
+	subLbl.Position = UDim2.new(0, 12 + titleLbl.TextBounds.X + 8, 0, 0)
 	subLbl.BackgroundTransparency = 1
 	subLbl.Text = self.Subtitle
 	subLbl.TextColor3 = self.Theme.SubText
@@ -212,7 +286,7 @@ function Yonohub.new(options)
 	subLbl.Parent = topbar
 	self.SubLabel = subLbl
 
-	-- Topbar Controls (Settings Drawer, Minimize, Close)
+	-- Topbar Controls
 	local controlsHolder = Instance.new("Frame")
 	controlsHolder.Size = UDim2.new(0, 96, 0, 28)
 	controlsHolder.Position = UDim2.new(1, -104, 0.5, -14)
@@ -242,13 +316,14 @@ function Yonohub.new(options)
 	local minimizeBtn = makeTopBtn("—", 34, self.Theme.Text)
 	local closeBtn = makeTopBtn("✕", 68, self.Theme.Danger)
 
-	-- Sidebar (Tabs)
+	-- Sidebar (Tabs + draggable)
+	local sidebarWidth = math.clamp(math.floor(startW * 0.25), 110, 152)
 	local sidebar = Instance.new("ScrollingFrame")
 	sidebar.Name = "Sidebar"
-	sidebar.Size = UDim2.new(0, 152, 1, -72)
-	sidebar.Position = UDim2.new(0, 4, 0, 44)
+	sidebar.Size = UDim2.new(0, sidebarWidth, 1, -70)
+	sidebar.Position = UDim2.new(0, 6, 0, 42)
 	sidebar.BackgroundColor3 = self.Theme.Surface
-	sidebar.BackgroundTransparency = math.min(0.85, self.Transparency + 0.08)
+	sidebar.BackgroundTransparency = math.min(0.85, self.Transparency + 0.06)
 	sidebar.BorderSizePixel = 0
 	sidebar.ScrollBarThickness = 3
 	sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -264,8 +339,8 @@ function Yonohub.new(options)
 	local tabPad = Instance.new("UIPadding")
 	tabPad.PaddingTop = UDim.new(0, 8)
 	tabPad.PaddingBottom = UDim.new(0, 8)
-	tabPad.PaddingLeft = UDim.new(0, 8)
-	tabPad.PaddingRight = UDim.new(0, 8)
+	tabPad.PaddingLeft = UDim.new(0, 6)
+	tabPad.PaddingRight = UDim.new(0, 6)
 	tabPad.Parent = sidebar
 
 	tabListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
@@ -275,19 +350,19 @@ function Yonohub.new(options)
 	-- Content Area
 	local contentArea = Instance.new("Frame")
 	contentArea.Name = "ContentArea"
-	contentArea.Size = UDim2.new(1, -156, 1, -72)
-	contentArea.Position = UDim2.new(0, 156, 0, 44)
+	contentArea.Size = UDim2.new(1, -(sidebarWidth + 6), 1, -70)
+	contentArea.Position = UDim2.new(0, sidebarWidth + 6, 0, 42)
 	contentArea.BackgroundTransparency = 1
 	contentArea.ClipsDescendants = true
 	contentArea.ZIndex = 2
 	contentArea.Parent = mainFrame
 	self.ContentArea = contentArea
 
-	-- Live Stats Status Bar (Bottom)
+	-- Live Stats Status Bar (Bottom + draggable)
 	local statusBar = Instance.new("Frame")
 	statusBar.Name = "StatusBar"
-	statusBar.Size = UDim2.new(1, -4, 0, 28)
-	statusBar.Position = UDim2.new(0, 4, 1, -28)
+	statusBar.Size = UDim2.new(1, -6, 0, 28)
+	statusBar.Position = UDim2.new(0, 6, 1, -28)
 	statusBar.BackgroundColor3 = self.Theme.Surface
 	statusBar.BackgroundTransparency = self.Transparency
 	statusBar.BorderSizePixel = 0
@@ -297,7 +372,7 @@ function Yonohub.new(options)
 
 	local statsLabel = Instance.new("TextLabel")
 	statsLabel.Size = UDim2.new(1, -28, 1, 0)
-	statsLabel.Position = UDim2.new(0, 12, 0, 0)
+	statsLabel.Position = UDim2.new(0, 10, 0, 0)
 	statsLabel.BackgroundTransparency = 1
 	statsLabel.Text = "FPS: 60 | Ping: 0ms | Durasi: 00:00"
 	statsLabel.TextColor3 = self.Theme.SubText
@@ -311,10 +386,10 @@ function Yonohub.new(options)
 	-- Resize Handle (Bottom-Right)
 	local resizeHandle = Instance.new("TextButton")
 	resizeHandle.Name = "ResizeHandle"
-	resizeHandle.Size = UDim2.new(0, 18, 0, 18)
-	resizeHandle.Position = UDim2.new(1, -18, 1, -18)
+	resizeHandle.Size = UDim2.new(0, 20, 0, 20)
+	resizeHandle.Position = UDim2.new(1, -20, 1, -20)
 	resizeHandle.BackgroundColor3 = self.Theme.SurfaceAlt
-	resizeHandle.BackgroundTransparency = 0.25
+	resizeHandle.BackgroundTransparency = 0.2
 	resizeHandle.Text = "◢"
 	resizeHandle.TextColor3 = self.Theme.SubText
 	resizeHandle.TextSize = 10
@@ -326,10 +401,10 @@ function Yonohub.new(options)
 	-- Settings Drawer
 	local drawer = Instance.new("Frame")
 	drawer.Name = "SettingsDrawer"
-	drawer.Size = UDim2.new(0, 230, 1, -72)
-	drawer.Position = UDim2.new(1, 0, 0, 44)
+	drawer.Size = UDim2.new(0, 230, 1, -70)
+	drawer.Position = UDim2.new(1, 0, 0, 42)
 	drawer.BackgroundColor3 = self.Theme.Surface
-	drawer.BackgroundTransparency = 0.02
+	drawer.BackgroundTransparency = math.min(0.65, self.Transparency)
 	drawer.BorderSizePixel = 0
 	drawer.Visible = false
 	drawer.ZIndex = 10
@@ -337,7 +412,7 @@ function Yonohub.new(options)
 	addStroke(drawer, self.Theme.Border, 1, 0.2)
 
 	local drawerTitle = Instance.new("TextLabel")
-	drawerTitle.Size = UDim2.new(1, -16, 0, 28)
+	drawerTitle.Size = UDim2.new(1, -16, 0, 26)
 	drawerTitle.Position = UDim2.new(0, 10, 0, 6)
 	drawerTitle.BackgroundTransparency = 1
 	drawerTitle.Text = "Pengaturan Tampilan"
@@ -349,8 +424,7 @@ function Yonohub.new(options)
 	drawerTitle.Parent = drawer
 
 	local themeIdx = 1
-	local themeNames = { "Midnight", "Emerald", "Crimson" }
-	for i, name in ipairs(themeNames) do
+	for i, name in ipairs(ThemeOrder) do
 		if name == self.ThemeName then
 			themeIdx = i
 			break
@@ -359,7 +433,7 @@ function Yonohub.new(options)
 
 	local cycleThemeBtn = Instance.new("TextButton")
 	cycleThemeBtn.Size = UDim2.new(1, -20, 0, 32)
-	cycleThemeBtn.Position = UDim2.new(0, 10, 0, 42)
+	cycleThemeBtn.Position = UDim2.new(0, 10, 0, 38)
 	cycleThemeBtn.BackgroundColor3 = self.Theme.SurfaceAlt
 	cycleThemeBtn.Text = "Tema: " .. self.ThemeName
 	cycleThemeBtn.TextColor3 = self.Theme.Text
@@ -370,11 +444,41 @@ function Yonohub.new(options)
 	addCorner(cycleThemeBtn, 6)
 	addStroke(cycleThemeBtn, self.Theme.Border, 1, 0.4)
 
+	-- Transparency Slider
+	local transLbl = Instance.new("TextLabel")
+	transLbl.Size = UDim2.new(1, -20, 0, 18)
+	transLbl.Position = UDim2.new(0, 10, 0, 78)
+	transLbl.BackgroundTransparency = 1
+	transLbl.Text = string.format("Transparansi: %d%%", math.round(self.Transparency * 100))
+	transLbl.TextColor3 = self.Theme.SubText
+	transLbl.TextSize = 11
+	transLbl.Font = Enum.Font.GothamMedium
+	transLbl.TextXAlignment = Enum.TextXAlignment.Left
+	transLbl.ZIndex = 11
+	transLbl.Parent = drawer
+
+	local transTrack = Instance.new("Frame")
+	transTrack.Size = UDim2.new(1, -20, 0, 8)
+	transTrack.Position = UDim2.new(0, 10, 0, 100)
+	transTrack.BackgroundColor3 = self.Theme.SurfaceAlt
+	transTrack.BorderSizePixel = 0
+	transTrack.ZIndex = 11
+	transTrack.Parent = drawer
+	addCorner(transTrack, 4)
+
+	local transFill = Instance.new("Frame")
+	transFill.Size = UDim2.new(self.Transparency / 0.65, 0, 1, 0)
+	transFill.BackgroundColor3 = self.Theme.Accent
+	transFill.BorderSizePixel = 0
+	transFill.ZIndex = 12
+	transFill.Parent = transTrack
+	addCorner(transFill, 4)
+
 	local resetSizeBtn = Instance.new("TextButton")
 	resetSizeBtn.Size = UDim2.new(1, -20, 0, 32)
-	resetSizeBtn.Position = UDim2.new(0, 10, 0, 82)
+	resetSizeBtn.Position = UDim2.new(0, 10, 0, 120)
 	resetSizeBtn.BackgroundColor3 = self.Theme.SurfaceAlt
-	resetSizeBtn.Text = "Reset Ukuran Panel"
+	resetSizeBtn.Text = "Reset Ukuran (½ Layar)"
 	resetSizeBtn.TextColor3 = self.Theme.Text
 	resetSizeBtn.TextSize = 12
 	resetSizeBtn.Font = Enum.Font.GothamMedium
@@ -385,7 +489,7 @@ function Yonohub.new(options)
 
 	local saveCfgBtn = Instance.new("TextButton")
 	saveCfgBtn.Size = UDim2.new(1, -20, 0, 32)
-	saveCfgBtn.Position = UDim2.new(0, 10, 0, 122)
+	saveCfgBtn.Position = UDim2.new(0, 10, 0, 160)
 	saveCfgBtn.BackgroundColor3 = self.Theme.Accent
 	saveCfgBtn.Text = "Simpan Konfigurasi"
 	saveCfgBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -394,6 +498,42 @@ function Yonohub.new(options)
 	saveCfgBtn.ZIndex = 11
 	saveCfgBtn.Parent = drawer
 	addCorner(saveCfgBtn, 6)
+
+	local function applyTransparency(val)
+		self.Transparency = math.clamp(val, 0, 0.65)
+		mainFrame.BackgroundTransparency = self.Transparency
+		topbar.BackgroundTransparency = self.Transparency
+		sidebar.BackgroundTransparency = math.min(0.85, self.Transparency + 0.06)
+		statusBar.BackgroundTransparency = self.Transparency
+		drawer.BackgroundTransparency = math.min(0.65, self.Transparency)
+		transFill.Size = UDim2.new(self.Transparency / 0.65, 0, 1, 0)
+		transLbl.Text = string.format("Transparansi: %d%%", math.round(self.Transparency * 100))
+	end
+
+	local slidingTrans = false
+	local function updateTransFromX(xPos)
+		local rel = math.clamp((xPos - transTrack.AbsolutePosition.X) / math.max(1, transTrack.AbsoluteSize.X), 0, 1)
+		applyTransparency(rel * 0.65)
+	end
+
+	transTrack.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			slidingTrans = true
+			updateTransFromX(input.Position.X)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			slidingTrans = false
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if slidingTrans and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			updateTransFromX(input.Position.X)
+		end
+	end)
 
 	local function applyTheme(newName)
 		if not Themes[newName] then return end
@@ -411,6 +551,9 @@ function Yonohub.new(options)
 		statsLabel.TextColor3 = self.Theme.SubText
 		drawer.BackgroundColor3 = self.Theme.Surface
 		drawerTitle.TextColor3 = self.Theme.Text
+		transLbl.TextColor3 = self.Theme.SubText
+		transTrack.BackgroundColor3 = self.Theme.SurfaceAlt
+		transFill.BackgroundColor3 = self.Theme.Accent
 		cycleThemeBtn.Text = "Tema: " .. newName
 		cycleThemeBtn.BackgroundColor3 = self.Theme.SurfaceAlt
 		cycleThemeBtn.TextColor3 = self.Theme.Text
@@ -426,13 +569,20 @@ function Yonohub.new(options)
 	end
 
 	cycleThemeBtn.MouseButton1Click:Connect(function()
-		themeIdx = (themeIdx % #themeNames) + 1
-		applyTheme(themeNames[themeIdx])
+		themeIdx = (themeIdx % #ThemeOrder) + 1
+		applyTheme(ThemeOrder[themeIdx])
 	end)
 
 	resetSizeBtn.MouseButton1Click:Connect(function()
+		local resp = computeResponsiveSize()
+		self.DefaultSize = resp
+		local curVp = getViewportSize()
 		TweenService:Create(mainFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = self.DefaultSize
+			Size = resp,
+			Position = UDim2.fromOffset(
+				math.max(6, math.floor((curVp.X - resp.X.Offset) / 2)),
+				math.max(6, math.floor((curVp.Y - resp.Y.Offset) / 2))
+			)
 		}):Play()
 	end)
 
@@ -462,7 +612,7 @@ function Yonohub.new(options)
 	toastLayout.Parent = toastHolder
 	self.ToastHolder = toastHolder
 
-	-- Floating 3D-Bounce Button (when panel minimized or hidden)
+	-- Floating 3D-Bounce Button
 	local floatBtn = Instance.new("TextButton")
 	floatBtn.Name = "FloatingButton"
 	floatBtn.Size = UDim2.fromOffset(52, 52)
@@ -483,10 +633,6 @@ function Yonohub.new(options)
 		if visible then
 			mainFrame.Visible = true
 			floatBtn.Visible = false
-			mainFrame.Size = UDim2.fromOffset(self.DefaultSize.X.Offset * 0.94, self.DefaultSize.Y.Offset * 0.94)
-			TweenService:Create(mainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Size = mainFrame.Size.X.Offset > 0 and self.DefaultSize or self.DefaultSize
-			}):Play()
 		else
 			drawer.Visible = false
 			mainFrame.Visible = false
@@ -501,9 +647,9 @@ function Yonohub.new(options)
 	settingsBtn.MouseButton1Click:Connect(function()
 		drawer.Visible = not drawer.Visible
 		if drawer.Visible then
-			drawer.Position = UDim2.new(1, 230, 0, 44)
+			drawer.Position = UDim2.new(1, 230, 0, 42)
 			TweenService:Create(drawer, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.new(1, -230, 0, 44)
+				Position = UDim2.new(1, -230, 0, 42)
 			}):Play()
 		end
 	end)
@@ -520,10 +666,12 @@ function Yonohub.new(options)
 		setPanelVisible(true)
 	end)
 
-	-- Dragging Main Window & Floating Button
-	makeDraggable(topbar, mainFrame, function()
-		drawer.Visible = false
-	end)
+	-- Multi-handle dragging + viewport clamp
+	local closeDrawer = function() drawer.Visible = false end
+	makeDraggable(topbar, mainFrame, closeDrawer)
+	makeDraggable(statusBar, mainFrame, closeDrawer)
+	makeDraggable(sideLight, mainFrame, closeDrawer)
+	makeDraggable(sidebar, mainFrame, closeDrawer)
 	makeDraggable(floatBtn, floatBtn)
 
 	-- Resizing Main Window
@@ -546,9 +694,10 @@ function Yonohub.new(options)
 
 	UserInputService.InputChanged:Connect(function(input)
 		if resizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local curVp = getViewportSize()
 			local delta = input.Position - resizeStartPos
-			local newW = math.clamp(resizeStartSize.X + delta.X, self.MinSize.X, self.MaxSize.X)
-			local newH = math.clamp(resizeStartSize.Y + delta.Y, self.MinSize.Y, self.MaxSize.Y)
+			local newW = math.clamp(resizeStartSize.X + delta.X, self.MinSize.X, math.min(self.MaxSize.X, curVp.X - 12))
+			local newH = math.clamp(resizeStartSize.Y + delta.Y, self.MinSize.Y, math.min(self.MaxSize.Y, curVp.Y - 12))
 			mainFrame.Size = UDim2.fromOffset(newW, newH)
 		end
 	end)
@@ -561,7 +710,7 @@ function Yonohub.new(options)
 	end)
 	table.insert(self.Connections, inputConn)
 
-	-- Live Stats Loop (FPS | Ping | Durasi)
+	-- Live Stats Loop
 	local frameCount = 0
 	local elapsedAcc = 0
 	local currentFps = 60
@@ -670,7 +819,6 @@ function Yonohub:SaveConfig()
 	local payload = {}
 	for flag, setter in pairs(self.Flags) do
 		if type(setter) == "function" then
-			-- setter(nil) returns current value when called with nil
 			local ok, val = pcall(setter, nil)
 			if ok and val ~= nil then
 				if typeof(val) == "Color3" then
@@ -823,7 +971,6 @@ function Yonohub:CreateTab(tabName)
 		tabObj:Select()
 	end
 
-	-- Components inside Tab (Rayfield-compatible signatures)
 	function tabObj:CreateSection(name)
 		local lbl = Instance.new("TextLabel")
 		lbl.Size = UDim2.new(1, 0, 0, 22)
@@ -1095,7 +1242,7 @@ function Yonohub:CreateTab(tabName)
 		container.ZIndex = 3
 		container.Parent = self.Page
 		addCorner(container, 7)
-		local stroke = addStroke(container, self.Hub.Theme.Border, 1, 0.35)
+		addStroke(container, self.Hub.Theme.Border, 1, 0.35)
 
 		local headerBtn = Instance.new("TextButton")
 		headerBtn.Size = UDim2.new(1, 0, 0, 38)
@@ -1182,7 +1329,7 @@ function Yonohub:CreateTab(tabName)
 		row.ZIndex = 3
 		row.Parent = self.Page
 		addCorner(row, 7)
-		local stroke = addStroke(row, self.Hub.Theme.Border, 1, 0.35)
+		addStroke(row, self.Hub.Theme.Border, 1, 0.35)
 
 		local lbl = Instance.new("TextLabel")
 		lbl.Size = UDim2.new(0.45, -12, 1, 0)
@@ -1417,31 +1564,24 @@ function RayfieldAdapter:CreateWindow(cfg)
 		function tabProxy:CreateSection(secName)
 			return tab:CreateSection(secName)
 		end
-
 		function tabProxy:CreateButton(opts)
 			return tab:CreateButton(opts)
 		end
-
 		function tabProxy:CreateToggle(opts)
 			return tab:CreateToggle(opts)
 		end
-
 		function tabProxy:CreateSlider(opts)
 			return tab:CreateSlider(opts)
 		end
-
 		function tabProxy:CreateDropdown(opts)
 			return tab:CreateDropdown(opts)
 		end
-
 		function tabProxy:CreateInput(opts)
 			return tab:CreateInput(opts)
 		end
-
 		function tabProxy:CreateKeybind(opts)
 			return tab:CreateKeybind(opts)
 		end
-
 		function tabProxy:CreateColorPicker(opts)
 			return tab:CreateColorPicker(opts)
 		end
@@ -1454,21 +1594,11 @@ function RayfieldAdapter:CreateWindow(cfg)
 end
 
 function RayfieldAdapter:Notify(opts)
-	local activeHub = nil
-	for _, gui in ipairs(PlayerGui:GetChildren()) do
-		if gui.Name == "YonohubUI" then
-			activeHub = true
-			break
-		end
-	end
-	if activeHub then
-		-- Use a temporary helper if called standalone
-		local tmp = Yonohub.new({ Title = opts and opts.Title or "Info" })
-		tmp:Notify(opts)
-		task.delay((opts and opts.Duration or 3.5) + 0.5, function()
-			tmp:Destroy()
-		end)
-	end
+	local tmp = Yonohub.new({ Title = opts and opts.Title or "Info" })
+	tmp:Notify(opts)
+	task.delay((opts and opts.Duration or 3.5) + 0.5, function()
+		tmp:Destroy()
+	end)
 end
 
 function RayfieldAdapter:LoadConfiguration(windowProxy)
@@ -1483,10 +1613,5 @@ function RayfieldAdapter:Destroy(windowProxy)
 		windowProxy._Hub:Destroy()
 	end
 end
-
--- Contoh pemakaian gaya Rayfield:
--- local Window = RayfieldAdapter:CreateWindow({ Name = "My Hub", Theme = "Midnight" })
--- local MainTab = Window:CreateTab("Main")
--- MainTab:CreateToggle({ Name = "Auto Farm", CurrentValue = false, Flag = "AutoFarm", Callback = function(v) print(v) end })
 
 return RayfieldAdapter
