@@ -1026,6 +1026,80 @@ function E.Raycast(hal, teks, aksi, jarakMaks)
 	return obj
 end
 
+-- Kotak status: satu kartu berisi beberapa baris "nama ... nilai" (nilai rata kanan).
+-- judul boleh nil. Obj:Set({{"Wins", 537}}) mengganti semua baris, Obj:Update("Wins", 538) mengubah satu baris
+function E.Status(hal, judul, data)
+	urutan = urutan + 1
+	local f = buat("Frame", {
+		Size = UDim2.new(1, -8, 0, 30), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = C.latar, BackgroundTransparency = 0.35, LayoutOrder = urutan,
+	}, hal)
+	sudut(f, 8)
+	buat("UIStroke", {Color = C.garis}, f)
+	buat("UIPadding", {
+		PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12),
+		PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+	}, f)
+	buat("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, f)
+	local jd
+	if judul then
+		jd = label(f, string.upper(judul), UDim2.new(1, 0, 0, 16), UDim2.new(), Color3.fromRGB(150, 190, 255), 11, FONT_JUDUL)
+		jd.LayoutOrder = 0
+	end
+	local pasangan, deretan = {}, {}
+	local function gambar()
+		for i, p in ipairs(pasangan) do
+			local r = deretan[i]
+			if not r then
+				local fr = buat("Frame", {Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, LayoutOrder = i}, f)
+				local k = label(fr, "", UDim2.new(0.5, 0, 1, 0), UDim2.new(), C.redup, 12)
+				local v = label(fr, "", UDim2.new(0.5, 0, 1, 0), UDim2.new(0.5, 0, 0, 0), C.teks, 12, FONT_JUDUL)
+				v.TextXAlignment = Enum.TextXAlignment.Right
+				r = {fr = fr, k = k, v = v}
+				deretan[i] = r
+			end
+			r.k.Text, r.v.Text = tostring(p[1]), tostring(p[2])
+		end
+		for i = #pasangan + 1, #deretan do -- buang baris berlebih
+			deretan[i].fr:Destroy()
+			deretan[i] = nil
+		end
+	end
+	local function ubahData(d)
+		pasangan = {}
+		if type(d) ~= "table" then return end
+		if #d > 0 then
+			for _, p in ipairs(d) do table.insert(pasangan, {p[1], p[2]}) end
+		else
+			for k, v in pairs(d) do table.insert(pasangan, {k, v}) end
+			table.sort(pasangan, function(a, b) return tostring(a[1]) < tostring(b[1]) end)
+		end
+	end
+	local obj = hiasi({}, f, jd)
+	function obj:Set(d)
+		ubahData(d)
+		gambar()
+	end
+	function obj:Update(nama, nilai) -- ubah satu baris, atau tambah baris kalau belum ada
+		for _, p in ipairs(pasangan) do
+			if p[1] == nama then
+				p[2] = nilai
+				gambar()
+				return
+			end
+		end
+		table.insert(pasangan, {nama, nilai})
+		gambar()
+	end
+	function obj:Ambil()
+		local salin = {}
+		for _, p in ipairs(pasangan) do salin[p[1]] = p[2] end
+		return salin
+	end
+	obj:Set(data)
+	return obj
+end
+
 -- Bar progres. Obj:Set(0..1, "teks baru")
 function E.Progress(hal, teks, nilai)
 	urutan = urutan + 1
@@ -1575,6 +1649,7 @@ function Window:Tab(nama)
 	function Tab:Label(teks) return selesai(E.Label(hal, teks)) end
 	function Tab:Bagian(teks) return selesai(E.Bagian(hal, teks)) end
 	function Tab:Detail(judul, data) return selesai(E.Detail(hal, judul, data)) end
+	function Tab:Status(judul, data) return selesai(E.Status(hal, judul, data)) end
 	function Tab:Progress(teks, nilai) return selesai(E.Progress(hal, teks, nilai)) end
 	function Tab:Raycast(teks, aksi, jarak) return selesai(E.Raycast(hal, teks, aksi, jarak)) end
 	function Tab:Grid(kolom)
@@ -1593,7 +1668,7 @@ function Window:Tab(nama)
 	-- Alias bahasa Inggris
 	Tab.Button, Tab.HoldButton, Tab.Toggle = Tab.Tombol, Tab.TombolTahan, Tab.Saklar
 	Tab.Textbox, Tab.Number, Tab.ColorPicker = Tab.Kotak, Tab.Angka, Tab.Warna
-	Tab.Section, Tab.Select = Tab.Bagian, Tab.Pilih
+	Tab.Section, Tab.Select, Tab.Stats = Tab.Bagian, Tab.Pilih, Tab.Status
 	return Tab
 end
 
