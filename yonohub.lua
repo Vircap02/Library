@@ -854,7 +854,6 @@ function YonohubGui.new(options)
 	liveBadgeText.ZIndex = 7
 	liveBadgeText.Parent = liveBadge
 
-	-- Tombol Setting di samping tombol Minimize
 	local settingBtn = Instance.new("TextButton")
 	settingBtn.Name = "SettingButton"
 	settingBtn.Size = UDim2.fromOffset(26, 26)
@@ -885,7 +884,6 @@ function YonohubGui.new(options)
 		tween(settingBtnStroke, { Color = isSettingOpen and accentBar.BackgroundColor3 or lightenColor(DefaultTheme.Stroke, 0.2) }, 0.14)
 	end)
 
-	-- Tombol Minimize
 	local minimizeBtn = Instance.new("TextButton")
 	minimizeBtn.Name = "MinimizeButton"
 	minimizeBtn.Size = UDim2.fromOffset(26, 26)
@@ -998,7 +996,6 @@ function YonohubGui.new(options)
 	settingPage.Parent = content
 	applyPageStrokePadding(settingPage)
 
-	-- FIX: setting page memakai UIListLayout agar komponen custom (Tab = "Setting") tidak menumpuk
 	local settingLayout = Instance.new("UIListLayout")
 	settingLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	settingLayout.Padding = UDim.new(0, 6)
@@ -1940,7 +1937,6 @@ function YonohubGui.new(options)
 		Palette = PalettePresets,
 	}
 
-	-- Transparansi untuk komponen yang ditambahkan setelah SetTransparency
 	local transpQueued = false
 	scheduleTransp = function()
 		if transpQueued or currentTransparencyPercent <= 0 then return end
@@ -1981,6 +1977,13 @@ function YonohubGui.new(options)
 	end
 
 	function controller:Notify(text, kind, duration)
+		if type(text) == "table" then
+			local title = text.Title and tostring(text.Title) or ""
+			local contentMsg = text.Content and tostring(text.Content) or ""
+			local combined = (title ~= "" and contentMsg ~= "") and (title .. ": " .. contentMsg) or (title ~= "" and title or contentMsg)
+			notify(combined, text.Kind or kind, text.Duration or duration)
+			return
+		end
 		notify(text, kind, duration)
 	end
 
@@ -2213,7 +2216,6 @@ function YonohubGui.new(options)
 					rStroke.Color = lightenColor(themeData.Stroke, 0.2)
 				end
 			end
-			-- FIX: garis divider adalah Frame, bukan UIStroke
 			for _, line in ipairs(extraDividerLines) do
 				if line and line.Parent then
 					line.BackgroundColor3 = themeData.Stroke
@@ -2253,7 +2255,6 @@ function YonohubGui.new(options)
 		return nextName
 	end
 
-	-- FIX: transparansi disimpan relatif ke nilai dasar, sehingga bisa diturunkan kembali
 	local baseTransp = setmetatable({}, { __mode = "k" })
 	local function applyTransp(inst, p)
 		if not inst or not inst.Parent then return end
@@ -2315,7 +2316,6 @@ function YonohubGui.new(options)
 		return nil
 	end
 
-	-- FIX: semua tipe komponen kini memperbarui UI dan (opsional) memanggil callback
 	function controller:SetValue(id, value, fireCallback)
 		local fire = fireCallback == true
 		if extraToggleSetters[id] then
@@ -2376,7 +2376,6 @@ function YonohubGui.new(options)
 		return false
 	end
 
-	-- Generik: ganti teks label komponen apa pun (toggle, button, slider, dropdown, dll)
 	function controller:SetLabel(id, newText)
 		local txt = tostring(newText)
 		if sliderLabelSetters[id] then
@@ -2693,6 +2692,26 @@ function YonohubGui.new(options)
 		return removed
 	end
 
+	function controller:LoadConfiguration()
+		local loaded = loadSavedSettings(saveKey)
+		if type(loaded) == "table" then
+			if type(loaded.Theme) == "string" and ColorThemes[loaded.Theme] then
+				self:SetTheme(loaded.Theme, false)
+			end
+			if type(loaded.Transparency) == "number" then
+				self:SetTransparency(loaded.Transparency, false)
+			end
+			if type(loaded.Values) == "table" then
+				self:SetValues(loaded.Values, false)
+			end
+		end
+		return loaded
+	end
+
+	function controller:SetVisibility(visibility)
+		self:SetVisible(visibility == true)
+	end
+
 	-- === KOMPONEN UI ===
 	function controller:AddSection(secOpts)
 		secOpts = secOpts or {}
@@ -2731,7 +2750,13 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return secFrame
+		return {
+			Id = id,
+			Frame = secFrame,
+			Set = function(_, newSection)
+				secLabel.Text = string.upper(tostring(newSection or ""))
+			end,
+		}
 	end
 
 	function controller:AddDivider(divOpts)
@@ -2762,7 +2787,16 @@ function YonohubGui.new(options)
 			registerMainItem(dRow, rowHeight, id)
 			repositionMainItems()
 		end
-		return dRow
+		return {
+			Id = id,
+			Frame = dRow,
+			Set = function(_, visible)
+				dRow.Visible = visible ~= false
+				if targetParent == mainPage then
+					repositionMainItems()
+				end
+			end,
+		}
 	end
 
 	function controller:AddToggle(toggleOpts)
@@ -2890,7 +2924,12 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return id
+		return {
+			Id = id,
+			Set = function(_, newVal)
+				setToggleStateInternal(newVal == true, false, true)
+			end,
+		}
 	end
 
 	function controller:GetToggleValue(id)
@@ -2970,7 +3009,18 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return id
+		return {
+			Id = id,
+			Set = function(_, newText)
+				if type(newText) == "table" then
+					if newText.Label then aLabel.Text = tostring(newText.Label) end
+					if newText.Name then aLabel.Text = tostring(newText.Name) end
+					if newText.ButtonText then aBtn.Text = tostring(newText.ButtonText) end
+				else
+					aLabel.Text = tostring(newText or "")
+				end
+			end,
+		}
 	end
 
 	function controller:AddOnceButton(onceOpts)
@@ -3185,7 +3235,12 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return id
+		return {
+			Id = id,
+			Set = function(_, newText)
+				setInputInternal(newText, true)
+			end,
+		}
 	end
 
 	function controller:GetInputValue(id)
@@ -3363,7 +3418,6 @@ function YonohubGui.new(options)
 
 		local function rebuildDropdownOptions(newOpts, preferredVal, shouldFire)
 			if type(newOpts) ~= "table" then return end
-			-- FIX: salin dulu, karena newOpts bisa sama dengan optionsList (sebelumnya terhapus oleh table.clear)
 			local copy = {}
 			for _, v in ipairs(newOpts) do
 				table.insert(copy, v)
@@ -3426,7 +3480,6 @@ function YonohubGui.new(options)
 			rebuildDropdownOptions(newOpts, newDefault, shouldFire)
 		end
 
-		-- FIX: setter yang memperbarui UI + callback
 		extraDropdownSetters[id] = function(val, shouldFire)
 			if table.find(optionsList, val) == nil then
 				return false
@@ -3469,7 +3522,16 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return id
+		return {
+			Id = id,
+			Set = function(_, newOption)
+				local chosen = type(newOption) == "table" and newOption[1] or newOption
+				selectOption(chosen, false, true)
+			end,
+			Refresh = function(_, newOptions, newDefault)
+				rebuildDropdownOptions(newOptions, newDefault, false)
+			end,
+		}
 	end
 
 	function controller:GetDropdownValue(id)
@@ -3689,7 +3751,6 @@ function YonohubGui.new(options)
 
 		local function rebuildMultiOptions(newOpts, newDefaultList, shouldFire)
 			if type(newOpts) ~= "table" then return end
-			-- FIX: salin dulu karena newOpts bisa sama dengan optionsList
 			local copy = {}
 			for _, v in ipairs(newOpts) do
 				table.insert(copy, v)
@@ -3770,7 +3831,6 @@ function YonohubGui.new(options)
 			rebuildMultiOptions(newOpts, newDefaultList, shouldFire)
 		end
 
-		-- FIX: setter yang memperbarui UI + callback
 		extraMultiDropdownSetters[id] = function(list, shouldFire)
 			if type(list) ~= "table" then return false end
 			table.clear(selectedMap)
@@ -3828,7 +3888,17 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return id
+		return {
+			Id = id,
+			Set = function(_, listVal)
+				if type(listVal) == "table" then
+					extraMultiDropdownSetters[id](listVal, true)
+				end
+			end,
+			Refresh = function(_, newOptions, newDefaultList)
+				rebuildMultiOptions(newOptions, newDefaultList, false)
+			end,
+		}
 	end
 
 	function controller:GetMultiDropdownValue(id)
@@ -3934,7 +4004,6 @@ function YonohubGui.new(options)
 			kbBtn.BackgroundColor3 = currentAccentColor
 		end)
 
-		-- FIX: setter yang memperbarui UI + callback
 		extraKeybindSetters[id] = function(k, shouldFire)
 			local key = nameToKey(k)
 			if not key then return false end
@@ -3969,7 +4038,6 @@ function YonohubGui.new(options)
 				return
 			end
 
-			-- FIX: abaikan saat user sedang mengetik di TextBox
 			if processed or UIS:GetFocusedTextBox() then return end
 			if input.UserInputType == Enum.UserInputType.Keyboard then
 				if typeof(currentKey) == "EnumItem" and currentKey ~= Enum.KeyCode.Unknown and input.KeyCode == currentKey then
@@ -3989,7 +4057,12 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return id
+		return {
+			Id = id,
+			Set = function(_, newKeybind)
+				extraKeybindSetters[id](newKeybind, true)
+			end,
+		}
 	end
 
 	function controller:GetKeybindValue(id)
@@ -4004,7 +4077,6 @@ function YonohubGui.new(options)
 		return false
 	end
 
-	-- FIX: ColorPicker sungguhan (slider Hue/Saturation/Value + preset palette)
 	function controller:AddColorPicker(cpOpts)
 		cpOpts = cpOpts or {}
 		local id = uniqueId(cpOpts.Id or ("ColorPicker_" .. tostring(os.clock())))
@@ -4231,7 +4303,12 @@ function YonohubGui.new(options)
 			registerMainItem(cpRow, closedHeight, id)
 			repositionMainItems()
 		end
-		return id
+		return {
+			Id = id,
+			Set = function(_, newColor)
+				setColorInternal(newColor, true)
+			end,
+		}
 	end
 
 	function controller:GetColorValue(id)
@@ -4339,8 +4416,15 @@ function YonohubGui.new(options)
 		lText.ZIndex = 5
 		lText.Parent = lRow
 
-		local function setLabelTextInternal(newText)
+		if typeof(labelOpts.Color) == "Color3" then
+			lText.TextColor3 = labelOpts.Color
+		end
+
+		local function setLabelTextInternal(newText, _, newColor)
 			lText.Text = tostring(newText)
+			if typeof(newColor) == "Color3" then
+				lText.TextColor3 = newColor
+			end
 		end
 
 		extraLabelSetters[id] = setLabelTextInternal
@@ -4352,8 +4436,11 @@ function YonohubGui.new(options)
 
 		return {
 			Id = id,
-			SetText = function(_, newText)
-				setLabelTextInternal(newText)
+			SetText = function(_, newText, icon, newColor)
+				setLabelTextInternal(newText, icon, newColor)
+			end,
+			Set = function(_, newText, icon, newColor)
+				setLabelTextInternal(newText, icon, newColor)
 			end,
 		}
 	end
@@ -4409,6 +4496,14 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
+		local function applyPara(newSettings)
+			if type(newSettings) == "table" then
+				if newSettings.Title then pTitle.Text = tostring(newSettings.Title) end
+				if newSettings.Content then pBody.Text = tostring(newSettings.Content) end
+				if newSettings.Text then pBody.Text = tostring(newSettings.Text) end
+			end
+		end
+
 		return {
 			Id = id,
 			SetText = function(_, newBody, newTitle)
@@ -4417,10 +4512,12 @@ function YonohubGui.new(options)
 					pTitle.Text = tostring(newTitle)
 				end
 			end,
+			Set = function(_, newSettings)
+				applyPara(newSettings)
+			end,
 		}
 	end
 
-	-- FIX: slider mendukung desimal (Increment), Persist, dan Tab = "Setting"
 	function controller:AddSlider(sliderOpts)
 		sliderOpts = sliderOpts or {}
 		local id = uniqueId(sliderOpts.Id or ("Slider_" .. tostring(os.clock())))
@@ -4561,7 +4658,12 @@ function YonohubGui.new(options)
 			repositionMainItems()
 		end
 
-		return id
+		return {
+			Id = id,
+			Set = function(_, newVal)
+				setSliderVal(newVal, true)
+			end,
+		}
 	end
 
 	function controller:GetSliderValue(id)
@@ -4621,6 +4723,176 @@ function YonohubGui.new(options)
 		self:Destroy()
 	end
 
+	-- === RAYFIELD COMPATIBILITY LAYER (WINDOW & TAB) ===
+	function controller:CreateWindow(winSettings)
+		winSettings = winSettings or {}
+		if winSettings.Name then
+			titleLabel.Text = tostring(winSettings.Name)
+		end
+		if winSettings.Subtitle then
+			idleSubtitle = tostring(winSettings.Subtitle)
+			refreshVisual()
+		end
+		if type(winSettings.ConfigurationSaving) == "table" and winSettings.ConfigurationSaving.Enabled then
+			if winSettings.ConfigurationSaving.FolderName then
+				CONFIG_DIR = tostring(winSettings.ConfigurationSaving.FolderName)
+			end
+			if winSettings.ConfigurationSaving.FileName then
+				saveKey = tostring(winSettings.ConfigurationSaving.FileName)
+			end
+		end
+		if winSettings.Theme then
+			self:SetTheme(winSettings.Theme, false)
+		end
+
+		local windowObj = {
+			Controller = self,
+			ModifyTheme = function(newTheme)
+				if typeof(newTheme) == "Color3" then
+					return self:SetTheme({ Accent = newTheme }, true)
+				end
+				return self:SetTheme(newTheme, true)
+			end,
+			CreateTab = function(_, tabName, _, _)
+				local tabTitle = tostring(tabName or "Tab")
+				self:AddSection({ Title = tabTitle })
+
+				local tabObj = {}
+
+				function tabObj:CreateSection(secName)
+					return self._ctrl:AddSection({ Title = tostring(secName or "Section") })
+				end
+
+				function tabObj:CreateDivider()
+					return self._ctrl:AddDivider({})
+				end
+
+				function tabObj:CreateLabel(labelText, icon, color, _)
+					if type(labelText) == "table" then
+						return self._ctrl:AddLabel(labelText)
+					end
+					return self._ctrl:AddLabel({
+						Text = tostring(labelText or ""),
+						Icon = icon,
+						Color = color,
+					})
+				end
+
+				function tabObj:CreateParagraph(paraSettings)
+					paraSettings = paraSettings or {}
+					return self._ctrl:AddParagraph({
+						Title = paraSettings.Title,
+						Text = paraSettings.Content or paraSettings.Text,
+					})
+				end
+
+				function tabObj:CreateButton(btnSettings)
+					btnSettings = btnSettings or {}
+					return self._ctrl:AddButton({
+						Id = btnSettings.Id,
+						Label = btnSettings.Name or btnSettings.Label or "Button",
+						ButtonText = btnSettings.ButtonText or "Run",
+						OnClick = btnSettings.Callback or btnSettings.OnClick,
+					})
+				end
+
+				function tabObj:CreateToggle(toggleSettings)
+					toggleSettings = toggleSettings or {}
+					return self._ctrl:AddToggle({
+						Id = toggleSettings.Id or toggleSettings.Flag,
+						Label = toggleSettings.Name or toggleSettings.Label or "Toggle",
+						Default = toggleSettings.CurrentValue ~= nil and toggleSettings.CurrentValue or toggleSettings.Default,
+						Persist = toggleSettings.Flag ~= nil or toggleSettings.Persist == true,
+						OnChange = toggleSettings.Callback or toggleSettings.OnChange,
+					})
+				end
+
+				function tabObj:CreateSlider(sliderSettings)
+					sliderSettings = sliderSettings or {}
+					local rng = sliderSettings.Range or { sliderSettings.Min or 0, sliderSettings.Max or 100 }
+					return self._ctrl:AddSlider({
+						Id = sliderSettings.Id or sliderSettings.Flag,
+						Label = sliderSettings.Name or sliderSettings.Label or "Slider",
+						Min = rng[1],
+						Max = rng[2],
+						Increment = sliderSettings.Increment or 1,
+						Suffix = sliderSettings.Suffix or "",
+						Default = sliderSettings.CurrentValue ~= nil and sliderSettings.CurrentValue or sliderSettings.Default,
+						Persist = sliderSettings.Flag ~= nil or sliderSettings.Persist == true,
+						OnChange = sliderSettings.Callback or sliderSettings.OnChange,
+					})
+				end
+
+				function tabObj:CreateInput(inputSettings)
+					inputSettings = inputSettings or {}
+					return self._ctrl:AddInput({
+						Id = inputSettings.Id or inputSettings.Flag,
+						Label = inputSettings.Name or inputSettings.Label or "Input",
+						Default = inputSettings.CurrentValue or inputSettings.Default or "",
+						Placeholder = inputSettings.PlaceholderText or inputSettings.Placeholder or "Ketik nilai...",
+						Numeric = inputSettings.Numeric == true,
+						ClearOnFocus = inputSettings.RemoveTextAfterFocusLost == true or inputSettings.ClearOnFocus == true,
+						Persist = inputSettings.Flag ~= nil or inputSettings.Persist == true,
+						OnEnter = inputSettings.Callback or inputSettings.OnEnter,
+						OnChange = inputSettings.OnChange,
+					})
+				end
+
+				function tabObj:CreateDropdown(dropSettings)
+					dropSettings = dropSettings or {}
+					local opts = dropSettings.Options or {}
+					local def = type(dropSettings.CurrentOption) == "table" and dropSettings.CurrentOption[1] or (dropSettings.CurrentOption or dropSettings.Default)
+					if dropSettings.MultipleOptions then
+						return self._ctrl:AddMultiDropdown({
+							Id = dropSettings.Id or dropSettings.Flag,
+							Label = dropSettings.Name or dropSettings.Label or "Dropdown",
+							Options = opts,
+							Default = type(dropSettings.CurrentOption) == "table" and dropSettings.CurrentOption or dropSettings.Default,
+							Persist = dropSettings.Flag ~= nil or dropSettings.Persist == true,
+							OnChange = dropSettings.Callback or dropSettings.OnChange,
+						})
+					end
+					return self._ctrl:AddDropdown({
+						Id = dropSettings.Id or dropSettings.Flag,
+						Label = dropSettings.Name or dropSettings.Label or "Dropdown",
+						Options = opts,
+						Default = def,
+						Persist = dropSettings.Flag ~= nil or dropSettings.Persist == true,
+						OnChange = dropSettings.Callback or dropSettings.OnChange,
+					})
+				end
+
+				function tabObj:CreateKeybind(kbSettings)
+					kbSettings = kbSettings or {}
+					return self._ctrl:AddKeybind({
+						Id = kbSettings.Id or kbSettings.Flag,
+						Label = kbSettings.Name or kbSettings.Label or "Keybind",
+						Default = kbSettings.CurrentKeybind or kbSettings.Default or Enum.KeyCode.F,
+						Persist = kbSettings.Flag ~= nil or kbSettings.Persist == true,
+						OnPress = kbSettings.Callback or kbSettings.OnPress,
+						OnChange = kbSettings.OnChange,
+					})
+				end
+
+				function tabObj:CreateColorPicker(cpSettings)
+					cpSettings = cpSettings or {}
+					return self._ctrl:AddColorPicker({
+						Id = cpSettings.Id or cpSettings.Flag,
+						Label = cpSettings.Name or cpSettings.Label or "Color",
+						Default = cpSettings.Color or cpSettings.Default,
+						Persist = cpSettings.Flag ~= nil or cpSettings.Persist == true,
+						OnChange = cpSettings.Callback or cpSettings.OnChange,
+					})
+				end
+
+				tabObj._ctrl = self
+				return tabObj
+			end,
+		}
+
+		return windowObj
+	end
+
 	-- === EVENT SETTING ===
 	local draggingOpacity = nil
 	local function applyOpacityX(xPos)
@@ -4673,7 +4945,6 @@ function YonohubGui.new(options)
 		notify("Stats: " .. (showLiveStats and "ON" or "OFF"))
 	end)
 
-	-- FIX: beri jeda singkat agar animasi tekan terlihat sebelum UI dihapus
 	unloadUiBtn.MouseButton1Click:Connect(function()
 		task.delay(0.15, function()
 			controller:Unload()
