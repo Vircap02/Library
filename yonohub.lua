@@ -575,12 +575,7 @@ function YonohubGui.new(options)
 	-- ============================================================
 	local introOverlay, introTitleLbl, introSubLbl, introLineTop, introLineBottom
 	local introScale, introScrim, introBracketScale, introTicks, introGradient
-	local introFit = 1
 	if showIntro then
-		-- Sesuaikan ukuran intro dengan lebar layar (HP) supaya bracket & garis tidak kepotong
-		local introCam = workspace.CurrentCamera
-		local introVpX = introCam and introCam.ViewportSize.X or 1280
-		introFit = math.clamp((introVpX * 0.88) / 660, 0.4, 1)
 		introOverlay = Instance.new("Frame")
 		introOverlay.Name = "IntroOverlay"
 		introOverlay.Size = UDim2.fromScale(1, 1)
@@ -622,17 +617,6 @@ function YonohubGui.new(options)
 		introLineTop.ZIndex = 1001
 		introLineTop.Parent = introOverlay
 
-		-- Ujung garis dibuat pudar (fade) kiri-kanan
-		local lineFade = Instance.new("UIGradient")
-		lineFade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.25, 0.3),
-			NumberSequenceKeypoint.new(0.5, 0),
-			NumberSequenceKeypoint.new(0.75, 0.3),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		lineFade.Parent = introLineTop
-
 		introLineBottom = introLineTop:Clone()
 		introLineBottom.Name = "IntroLineBottom"
 		introLineBottom.Position = UDim2.new(0.5, 0, 0.5, 84)
@@ -649,7 +633,7 @@ function YonohubGui.new(options)
 		bracketFrame.Parent = introOverlay
 
 		introBracketScale = Instance.new("UIScale")
-		introBracketScale.Scale = 1.35 * introFit
+		introBracketScale.Scale = 1.35
 		introBracketScale.Parent = bracketFrame
 
 		introTicks = {}
@@ -686,7 +670,7 @@ function YonohubGui.new(options)
 		introHolder.Parent = introOverlay
 
 		introScale = Instance.new("UIScale")
-		introScale.Scale = 0.72 * introFit
+		introScale.Scale = 0.72
 		introScale.Parent = introHolder
 
 		introTitleLbl = Instance.new("TextLabel")
@@ -729,13 +713,13 @@ function YonohubGui.new(options)
 
 		-- Urutan animasi masuk: vignette -> bracket menyorot -> teks pop -> shine sweep
 		tween(introScrim, { BackgroundTransparency = 0.18 }, 0.7)
-		tween(introLineTop, { BackgroundTransparency = 0.1, Size = UDim2.new(0, math.floor(520 * introFit), 0, 2) }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		tween(introLineBottom, { BackgroundTransparency = 0.1, Size = UDim2.new(0, math.floor(520 * introFit), 0, 2) }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		tween(introBracketScale, { Scale = introFit }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(introLineTop, { BackgroundTransparency = 0.1, Size = UDim2.new(0, 520, 0, 2) }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(introLineBottom, { BackgroundTransparency = 0.1, Size = UDim2.new(0, 520, 0, 2) }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(introBracketScale, { Scale = 1 }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		for _, t in ipairs(introTicks) do
-			tween(t, { BackgroundTransparency = 0.3 }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			tween(t, { BackgroundTransparency = 0.05 }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		end
-		tween(introScale, { Scale = introFit }, 0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		tween(introScale, { Scale = 1 }, 0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		tween(introTitleLbl, { TextTransparency = 0 }, 0.7)
 		tween(introGradient, { Offset = Vector2.new(1.4, 0) }, math.max(1.6, introHoldTime * 0.9), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 		task.delay(0.35, function()
@@ -2287,12 +2271,12 @@ function YonohubGui.new(options)
 	if showIntro and introOverlay then
 		task.delay(introHoldTime, function()
 			if isDestroyed then return end
-			tween(introScale, { Scale = 1.18 * introFit }, 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(introScale, { Scale = 1.18 }, 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			tween(introTitleLbl, { TextTransparency = 1 }, 0.5)
 			tween(introSubLbl, { TextTransparency = 1 }, 0.45)
 			tween(introLineTop, { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 0, 2) }, 0.5)
 			tween(introLineBottom, { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 0, 2) }, 0.5)
-			tween(introBracketScale, { Scale = 1.35 * introFit }, 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(introBracketScale, { Scale = 1.35 }, 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			for _, t in ipairs(introTicks) do
 				tween(t, { BackgroundTransparency = 1 }, 0.45)
 			end
