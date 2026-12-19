@@ -487,6 +487,10 @@ function YonohubGui.new(options)
 	local footerText = options.FooterText or "Yonohub"
 	local showFooter = options.ShowFooter ~= false
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
+	local showIntro = options.ShowIntro ~= false
+	local introHoldTime = tonumber(options.IntroDuration) or 3.2
+	local introTitleText = options.LoadingTitle or titleText
+	local introSubtitleText = options.LoadingSubtitle or "Menyiapkan antarmuka..."
 	local saveThemeEnabled = options.SaveTheme ~= false
 	local savePositionEnabled = options.SavePosition ~= false
 	local saveKey = options.SaveKey or tostring(game.PlaceId)
@@ -566,6 +570,165 @@ function YonohubGui.new(options)
 	applyGuiProtection(gui)
 	gui.Parent = resolveGuiParent(playerGui)
 
+	-- ============================================================
+	-- Layar intro (full layar, vignette + teks besar + bracket HUD)
+	-- ============================================================
+	local introOverlay, introTitleLbl, introSubLbl, introLineTop, introLineBottom
+	local introScale, introScrim, introBracketScale, introTicks, introGradient
+	if showIntro then
+		introOverlay = Instance.new("Frame")
+		introOverlay.Name = "IntroOverlay"
+		introOverlay.Size = UDim2.fromScale(1, 1)
+		introOverlay.BackgroundTransparency = 1
+		introOverlay.BorderSizePixel = 0
+		introOverlay.Active = false
+		introOverlay.ZIndex = 1000
+		introOverlay.Parent = gui
+
+		-- Vignette gelap tipis supaya teks tetap jelas di atas game apa pun
+		introScrim = Instance.new("Frame")
+		introScrim.Name = "IntroScrim"
+		introScrim.Size = UDim2.fromScale(1, 1)
+		introScrim.BackgroundColor3 = Color3.fromRGB(4, 5, 10)
+		introScrim.BackgroundTransparency = 1
+		introScrim.BorderSizePixel = 0
+		introScrim.ZIndex = 999
+		introScrim.Parent = introOverlay
+
+		local scrimGradient = Instance.new("UIGradient")
+		scrimGradient.Rotation = 90
+		scrimGradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.6),
+			NumberSequenceKeypoint.new(0.4, 0),
+			NumberSequenceKeypoint.new(0.6, 0),
+			NumberSequenceKeypoint.new(1, 0.6),
+		})
+		scrimGradient.Parent = introScrim
+
+		-- Garis atas & bawah yang melebar dari tengah (aksen HUD)
+		introLineTop = Instance.new("Frame")
+		introLineTop.Name = "IntroLineTop"
+		introLineTop.AnchorPoint = Vector2.new(0.5, 0.5)
+		introLineTop.Position = UDim2.new(0.5, 0, 0.5, -84)
+		introLineTop.Size = UDim2.new(0, 0, 0, 2)
+		introLineTop.BackgroundColor3 = DefaultTheme.Accent
+		introLineTop.BackgroundTransparency = 1
+		introLineTop.BorderSizePixel = 0
+		introLineTop.ZIndex = 1001
+		introLineTop.Parent = introOverlay
+
+		introLineBottom = introLineTop:Clone()
+		introLineBottom.Name = "IntroLineBottom"
+		introLineBottom.Position = UDim2.new(0.5, 0, 0.5, 84)
+		introLineBottom.Parent = introOverlay
+
+		-- Bingkai bracket ala HUD yang menyorot ke tengah
+		local bracketFrame = Instance.new("Frame")
+		bracketFrame.Name = "IntroBracket"
+		bracketFrame.Size = UDim2.fromOffset(620, 170)
+		bracketFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+		bracketFrame.Position = UDim2.fromScale(0.5, 0.5)
+		bracketFrame.BackgroundTransparency = 1
+		bracketFrame.ZIndex = 1001
+		bracketFrame.Parent = introOverlay
+
+		introBracketScale = Instance.new("UIScale")
+		introBracketScale.Scale = 1.35
+		introBracketScale.Parent = bracketFrame
+
+		introTicks = {}
+		local function makeTick(anchor, pos, size)
+			local t = Instance.new("Frame")
+			t.BackgroundColor3 = DefaultTheme.Accent
+			t.BackgroundTransparency = 1
+			t.BorderSizePixel = 0
+			t.ZIndex = 1001
+			t.AnchorPoint = anchor
+			t.Position = pos
+			t.Size = size
+			t.Parent = bracketFrame
+			table.insert(introTicks, t)
+			return t
+		end
+		local tickLen, tickThick = 28, 3
+		makeTick(Vector2.new(0, 0), UDim2.fromOffset(0, 0), UDim2.fromOffset(tickLen, tickThick))
+		makeTick(Vector2.new(0, 0), UDim2.fromOffset(0, 0), UDim2.fromOffset(tickThick, tickLen))
+		makeTick(Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(tickLen, tickThick))
+		makeTick(Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(tickThick, tickLen))
+		makeTick(Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), UDim2.fromOffset(tickLen, tickThick))
+		makeTick(Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), UDim2.fromOffset(tickThick, tickLen))
+		makeTick(Vector2.new(1, 1), UDim2.new(1, 0, 1, 0), UDim2.fromOffset(tickLen, tickThick))
+		makeTick(Vector2.new(1, 1), UDim2.new(1, 0, 1, 0), UDim2.fromOffset(tickThick, tickLen))
+
+		local introHolder = Instance.new("Frame")
+		introHolder.Name = "IntroHolder"
+		introHolder.Size = UDim2.fromOffset(640, 120)
+		introHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+		introHolder.Position = UDim2.fromScale(0.5, 0.5)
+		introHolder.BackgroundTransparency = 1
+		introHolder.ZIndex = 1002
+		introHolder.Parent = introOverlay
+
+		introScale = Instance.new("UIScale")
+		introScale.Scale = 0.72
+		introScale.Parent = introHolder
+
+		introTitleLbl = Instance.new("TextLabel")
+		introTitleLbl.Name = "IntroTitle"
+		introTitleLbl.BackgroundTransparency = 1
+		introTitleLbl.Size = UDim2.new(1, 0, 0, 64)
+		introTitleLbl.Position = UDim2.fromOffset(0, 10)
+		introTitleLbl.Font = Enum.Font.GothamBlack
+		introTitleLbl.TextSize = 56
+		introTitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		introTitleLbl.TextStrokeTransparency = 0.4
+		introTitleLbl.TextStrokeColor3 = DefaultTheme.Accent
+		introTitleLbl.Text = introTitleText
+		introTitleLbl.TextTransparency = 1
+		introTitleLbl.ZIndex = 1003
+		introTitleLbl.Parent = introHolder
+
+		introGradient = Instance.new("UIGradient")
+		introGradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.45, lightenColor(DefaultTheme.Accent, 0.45)),
+			ColorSequenceKeypoint.new(0.55, lightenColor(DefaultTheme.Accent, 0.45)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+		})
+		introGradient.Offset = Vector2.new(-1.4, 0)
+		introGradient.Parent = introTitleLbl
+
+		introSubLbl = Instance.new("TextLabel")
+		introSubLbl.Name = "IntroSubtitle"
+		introSubLbl.BackgroundTransparency = 1
+		introSubLbl.Size = UDim2.new(1, 0, 0, 20)
+		introSubLbl.Position = UDim2.fromOffset(0, 90)
+		introSubLbl.Font = Enum.Font.GothamMedium
+		introSubLbl.TextSize = 14
+		introSubLbl.TextColor3 = Color3.fromRGB(225, 228, 236)
+		introSubLbl.TextTransparency = 1
+		introSubLbl.Text = introSubtitleText
+		introSubLbl.ZIndex = 1003
+		introSubLbl.Parent = introHolder
+
+		-- Urutan animasi masuk: vignette -> bracket menyorot -> teks pop -> shine sweep
+		tween(introScrim, { BackgroundTransparency = 0.18 }, 0.7)
+		tween(introLineTop, { BackgroundTransparency = 0.1, Size = UDim2.new(0, 520, 0, 2) }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(introLineBottom, { BackgroundTransparency = 0.1, Size = UDim2.new(0, 520, 0, 2) }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tween(introBracketScale, { Scale = 1 }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		for _, t in ipairs(introTicks) do
+			tween(t, { BackgroundTransparency = 0.05 }, 0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		end
+		tween(introScale, { Scale = 1 }, 0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		tween(introTitleLbl, { TextTransparency = 0 }, 0.7)
+		tween(introGradient, { Offset = Vector2.new(1.4, 0) }, math.max(1.6, introHoldTime * 0.9), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		task.delay(0.35, function()
+			if introSubLbl and introSubLbl.Parent then
+				tween(introSubLbl, { TextTransparency = 0.05 }, 0.6)
+			end
+		end)
+	end
+
 	local connections = {}
 	local function track(conn)
 		table.insert(connections, conn)
@@ -644,6 +807,7 @@ function YonohubGui.new(options)
 	root.Size = UDim2.fromOffset(panelWidth, currentExpandedHeight)
 	root.Position = defaultPos
 	root.BackgroundTransparency = 1
+	root.Visible = not showIntro
 	root.Parent = gui
 
 	local uiScale = Instance.new("UIScale")
@@ -2097,8 +2261,36 @@ function YonohubGui.new(options)
 	applyLiveStatsVisibility()
 
 	local targetScale = uiScale.Scale
-	uiScale.Scale = targetScale * 0.85
-	tween(uiScale, { Scale = targetScale }, 0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
+
+	local function revealMainPanel()
+		root.Visible = true
+		uiScale.Scale = targetScale * 0.85
+		tween(uiScale, { Scale = targetScale }, 0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
+	end
+
+	if showIntro and introOverlay then
+		task.delay(introHoldTime, function()
+			if isDestroyed then return end
+			tween(introScale, { Scale = 1.18 }, 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(introTitleLbl, { TextTransparency = 1 }, 0.5)
+			tween(introSubLbl, { TextTransparency = 1 }, 0.45)
+			tween(introLineTop, { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 0, 2) }, 0.5)
+			tween(introLineBottom, { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 0, 2) }, 0.5)
+			tween(introBracketScale, { Scale = 1.35 }, 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			for _, t in ipairs(introTicks) do
+				tween(t, { BackgroundTransparency = 1 }, 0.45)
+			end
+			tween(introScrim, { BackgroundTransparency = 1 }, 0.55)
+			revealMainPanel()
+			task.delay(0.6, function()
+				if not isDestroyed and introOverlay and introOverlay.Parent then
+					introOverlay:Destroy()
+				end
+			end)
+		end)
+	else
+		revealMainPanel()
+	end
 
 	local controller = {
 		ScreenGui = gui,
