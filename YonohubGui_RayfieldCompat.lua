@@ -12,7 +12,7 @@
 local env = (type(getgenv) == "function" and getgenv()) or _G
 local UIS = game:GetService("UserInputService")
 
-local SOURCE_URL = env.YonohubGuiSource or "https://raw.githubusercontent.com/USERNAME/REPO/main/YonohubGui.lua"
+local SOURCE_URL = env.YonohubGuiSource or "https://raw.githubusercontent.com/Vircap02/Library/refs/heads/main/yonohub.lua"
 local LOCAL_FILE = "YonohubGui.lua"
 
 local function fetchSource()
