@@ -588,7 +588,20 @@ function YonohubGui.new(options)
 		introOverlay.Active = false
 		introOverlay.ZIndex = 1000
 		introOverlay:SetAttribute("Fit", introFit)
-		introOverlay.Parent = gui
+
+		-- ScreenGui terpisah yang mengabaikan inset (notch / topbar) supaya intro benar-benar full layar di HP
+		local introGui = Instance.new("ScreenGui")
+		introGui.Name = "YonohubGuiIntro"
+		introGui.ResetOnSpawn = false
+		introGui.IgnoreGuiInset = true
+		introGui.DisplayOrder = 1000
+		introGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		pcall(function()
+			introGui.ScreenInsets = Enum.ScreenInsets.None
+		end)
+		applyGuiProtection(introGui)
+		introGui.Parent = resolveGuiParent(playerGui)
+		introOverlay.Parent = introGui
 
 		-- Vignette gelap tipis supaya teks tetap jelas di atas game apa pun
 		introScrim = Instance.new("Frame")
@@ -2301,7 +2314,11 @@ function YonohubGui.new(options)
 			revealMainPanel()
 			task.delay(0.6, function()
 				if not isDestroyed and introOverlay and introOverlay.Parent then
+					local introHost = introOverlay.Parent
 					introOverlay:Destroy()
+					if introHost and introHost ~= gui then
+						introHost:Destroy()
+					end
 				end
 			end)
 		end)
@@ -5997,6 +6014,9 @@ function YonohubGui.new(options)
 			end
 		end
 		table.clear(toasts)
+		if introOverlay and introOverlay.Parent and introOverlay.Parent ~= gui then
+			introOverlay.Parent:Destroy()
+		end
 		if gui and gui.Parent then
 			gui:Destroy()
 		end
