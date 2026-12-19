@@ -144,6 +144,9 @@ function Rayfield:CreateWindow(settings)
 		FooterText = tostring(settings.LoadingSubtitle or settings.LoadingTitle or "Yonohub"),
 		SaveKey = saveKey,
 		ToggleKey = toKeyCode(settings.ToggleUIKeybind, Enum.KeyCode.RightShift),
+		ShowIntro = settings.DisableRayfieldPrompts ~= true and env.YonohubGuiShowIntro ~= false,
+		LoadingTitle = settings.LoadingTitle or settings.Name,
+		LoadingSubtitle = settings.LoadingSubtitle,
 	})
 	state.ui = ui
 
