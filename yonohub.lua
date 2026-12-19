@@ -1073,12 +1073,23 @@ function YonohubGui.new(options)
 		local onLip = scaleColor(currentAccentColor, 0.45)
 		local offLip = scaleColor(offBg, 0.5)
 
-		entry.btn.Text = isOn and entry.onText or entry.offText
-		entry.btn.TextColor3 = DefaultTheme.TextMain
-		entry.btn.BackgroundColor3 = isOn and onBg or offBg
-		entry.stroke.Color = isOn and onStroke or offStroke
-		entry.lip.BackgroundColor3 = isOn and onLip or offLip
-		entry.lip.BackgroundTransparency = isOn and 0.12 or 0.35
+		if entry.knob then
+			-- Gaya switch ala Rayfield: track + knob bulat yang bergeser
+			entry.btn.Text = ""
+			tween(entry.btn, { BackgroundColor3 = isOn and onBg or offBg }, 0.18)
+			entry.stroke.Color = isOn and onStroke or offStroke
+			tween(entry.knob, {
+				Position = isOn and UDim2.new(1, -17, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+				BackgroundColor3 = isOn and Color3.new(1, 1, 1) or DefaultTheme.TextMuted,
+			}, 0.18)
+		else
+			entry.btn.Text = isOn and entry.onText or entry.offText
+			entry.btn.TextColor3 = DefaultTheme.TextMain
+			entry.btn.BackgroundColor3 = isOn and onBg or offBg
+			entry.stroke.Color = isOn and onStroke or offStroke
+			entry.lip.BackgroundColor3 = isOn and onLip or offLip
+			entry.lip.BackgroundTransparency = isOn and 0.12 or 0.35
+		end
 
 		if entry.rowStroke then
 			entry.rowStroke.Color = isOn and onStroke or lightenColor(currentStrokeColor or DefaultTheme.Stroke, 0.2)
@@ -2982,7 +2993,7 @@ function YonohubGui.new(options)
 		addCorner(tGlow, 2)
 
 		local tLabel = Instance.new("TextLabel")
-		tLabel.Size = UDim2.new(1, -94, 1, 0)
+		tLabel.Size = UDim2.new(1, -72, 1, 0)
 		tLabel.Position = UDim2.fromOffset(13, 0)
 		tLabel.BackgroundTransparency = 1
 		tLabel.Text = text
@@ -2993,10 +3004,38 @@ function YonohubGui.new(options)
 		tLabel.ZIndex = 5
 		tLabel.Parent = tRow
 
-		local tBtn, tStroke, tLip = createSlim3DToggleButton(tRow, 64, 24, UDim2.new(1, -74, 0.5, -13))
+		-- Switch ala Rayfield (track pil + knob bulat)
+		local tBtn = Instance.new("TextButton")
+		tBtn.Name = "ToggleSwitch"
+		tBtn.Size = UDim2.fromOffset(40, 20)
+		tBtn.Position = UDim2.new(1, -52, 0.5, -10)
+		tBtn.BackgroundColor3 = currentHeaderBgColor or DefaultTheme.OffBg
+		tBtn.Text = ""
+		tBtn.BorderSizePixel = 0
+		tBtn.AutoButtonColor = false
+		tBtn.ZIndex = 7
+		tBtn.Parent = tRow
+		addCorner(tBtn, 10)
+		local tStroke = addStroke(tBtn, lightenColor(currentStrokeColor or DefaultTheme.OffStroke, 0.35), 1.3)
+
+		local tKnob = Instance.new("Frame")
+		tKnob.Name = "Knob"
+		tKnob.Size = UDim2.fromOffset(14, 14)
+		tKnob.AnchorPoint = Vector2.new(0, 0.5)
+		tKnob.Position = UDim2.new(0, 3, 0.5, 0)
+		tKnob.BackgroundColor3 = DefaultTheme.TextMuted
+		tKnob.BorderSizePixel = 0
+		tKnob.ZIndex = 8
+		tKnob.Parent = tBtn
+		addCorner(tKnob, 7)
+
+		local tLip = Instance.new("Frame") -- placeholder (tidak dipakai pada switch)
+		tLip.Visible = false
+		tLip.Parent = tBtn
 
 		local entry = {
 			btn = tBtn,
+			knob = tKnob,
 			stroke = tStroke,
 			lip = tLip,
 			rowStroke = tRowStroke,
@@ -3006,15 +3045,6 @@ function YonohubGui.new(options)
 			getActive = function() return currentToggleState end,
 		}
 		table.insert(toggleStyleEntries, entry)
-
-		attachButtonBounce(tBtn, {
-			ScaleMultiplier = 0.85,
-			DownColor = Color3.fromRGB(42, 46, 62),
-			Lip = tLip,
-			GetReleaseColor = function()
-				return currentToggleState and currentAccentColor or (currentHeaderBgColor or DefaultTheme.OffBg)
-			end,
-		})
 
 		local function paintToggle()
 			styleToggleState(entry, currentToggleState)
