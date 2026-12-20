@@ -57,6 +57,20 @@ local ThemeMap = {
 	Green = "Aurora",
 	Serenity = "Aurora",
 	Light = "Default",
+	Sakura = "Sakura",
+	Kemarau = "Kemarau",
+	Drought = "Kemarau",
+	Salju = "Salju",
+	Snow = "Salju",
+	Halloween = "Halloween",
+	Hujan = "Hujan",
+	Rain = "Hujan",
+	Cerah = "Cerah",
+	Sunny = "Cerah",
+	Sunset = "Sunset",
+	Bintang = "Bintang",
+	Starry = "Bintang",
+	Night = "Bintang",
 }
 
 local warned = {}
@@ -505,6 +519,18 @@ function Rayfield:Notify(s)
 	local content = s.Content and tostring(s.Content) or ""
 	local text = (title ~= "" and content ~= "") and (title .. ": " .. content) or (title .. content)
 	ui:Notify(text, nil, math.min(tonumber(s.Duration) or 4, 8))
+end
+
+function Rayfield:SetTheme(name)
+	if state.ui and type(name) == "string" and ThemeMap[name] then
+		state.ui:SetTheme(ThemeMap[name], true)
+	end
+end
+
+function Rayfield:SetThemeEffects(enabled)
+	if state.ui then
+		state.ui:SetThemeEffects(enabled == true, true)
+	end
 end
 
 function Rayfield:SetVisibility(visible)

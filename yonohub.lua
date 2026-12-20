@@ -60,7 +60,46 @@ local ColorThemes = {
 	},
 }
 
-local ThemeOrder = { "Default", "Aurora", "Senja", "Lautan", "Neon" }
+local ThemeOrder = {
+	"Default", "Aurora", "Senja", "Lautan", "Neon",
+	"Sakura", "Kemarau", "Salju", "Halloween", "Hujan", "Cerah", "Sunset", "Bintang",
+}
+
+do
+	local C = Color3.fromRGB
+	ColorThemes.Sakura = {
+		Accent = C(244, 143, 177), PanelBg = C(30, 20, 28), HeaderBg = C(40, 27, 37),
+		RowBg = C(48, 32, 43), Stroke = C(150, 92, 118), Effect = "Sakura",
+	}
+	ColorThemes.Kemarau = {
+		Accent = C(222, 150, 52), PanelBg = C(34, 26, 18), HeaderBg = C(44, 33, 22),
+		RowBg = C(53, 40, 27), Stroke = C(140, 106, 64), Effect = "Kemarau",
+	}
+	ColorThemes.Salju = {
+		Accent = C(125, 211, 252), PanelBg = C(18, 26, 38), HeaderBg = C(24, 35, 50),
+		RowBg = C(30, 43, 61), Stroke = C(96, 128, 164), Effect = "Salju",
+	}
+	ColorThemes.Halloween = {
+		Accent = C(255, 125, 20), PanelBg = C(20, 12, 26), HeaderBg = C(28, 17, 36),
+		RowBg = C(35, 21, 45), Stroke = C(120, 66, 140), Effect = "Halloween",
+	}
+	ColorThemes.Hujan = {
+		Accent = C(100, 160, 210), PanelBg = C(16, 22, 30), HeaderBg = C(22, 30, 41),
+		RowBg = C(28, 38, 52), Stroke = C(72, 96, 124), Effect = "Hujan",
+	}
+	ColorThemes.Cerah = {
+		Accent = C(250, 204, 21), PanelBg = C(20, 50, 88), HeaderBg = C(26, 62, 106),
+		RowBg = C(32, 73, 124), Stroke = C(88, 150, 210), Effect = "Cerah",
+	}
+	ColorThemes.Sunset = {
+		Accent = C(251, 113, 133), PanelBg = C(38, 18, 34), HeaderBg = C(50, 24, 44),
+		RowBg = C(60, 30, 52), Stroke = C(170, 84, 108), Effect = "Sunset",
+	}
+	ColorThemes.Bintang = {
+		Accent = C(167, 139, 250), PanelBg = C(9, 11, 28), HeaderBg = C(14, 17, 40),
+		RowBg = C(19, 23, 52), Stroke = C(62, 70, 130), Effect = "Bintang",
+	}
+end
 
 local PalettePresets = {
 	Color3.fromRGB(88, 138, 255),
@@ -484,6 +523,7 @@ function YonohubGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
+	options.FX = { Enabled = options.ThemeEffects ~= false }
 	local footerText = options.FooterText or "Yonohub"
 	local showFooter = options.ShowFooter ~= false
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
@@ -533,6 +573,9 @@ function YonohubGui.new(options)
 		end
 		if type(savedData.ShowLiveStats) == "boolean" then
 			showLiveStats = savedData.ShowLiveStats
+		end
+		if type(savedData.ThemeEffects) == "boolean" then
+			options.FX.Enabled = savedData.ThemeEffects
 		end
 	end
 
@@ -1302,7 +1345,7 @@ function YonohubGui.new(options)
 	local themeCard = Instance.new("Frame")
 	themeCard.Name = "ThemeCard"
 	themeCard.LayoutOrder = 1
-	themeCard.Size = UDim2.new(1, -6, 0, 82)
+	themeCard.Size = UDim2.new(1, -6, 0, 46 + math.ceil(#ThemeOrder / 3) * 21)
 	themeCard.Position = UDim2.fromOffset(0, 0)
 	themeCard.BackgroundColor3 = DefaultTheme.RowBg
 	themeCard.BorderSizePixel = 0
@@ -1360,7 +1403,7 @@ function YonohubGui.new(options)
 
 	local themeChips = Instance.new("Frame")
 	themeChips.Name = "ThemeChips"
-	themeChips.Size = UDim2.new(1, -16, 0, 38)
+	themeChips.Size = UDim2.new(1, -16, 0, math.ceil(#ThemeOrder / 3) * 21)
 	themeChips.Position = UDim2.fromOffset(8, 40)
 	themeChips.BackgroundTransparency = 1
 	themeChips.ZIndex = 14
@@ -1384,6 +1427,11 @@ function YonohubGui.new(options)
 		cBtn.TextColor3 = DefaultTheme.TextMain
 		cBtn.Font = Enum.Font.GothamSemibold
 		cBtn.TextSize = 10
+		cBtn.TextScaled = true
+		local cLimit = Instance.new("UITextSizeConstraint")
+		cLimit.MaxTextSize = 10
+		cLimit.MinTextSize = 7
+		cLimit.Parent = cBtn
 		cBtn.BorderSizePixel = 0
 		cBtn.AutoButtonColor = false
 		cBtn.ZIndex = 15
@@ -1565,7 +1613,7 @@ function YonohubGui.new(options)
 
 	local resetAllCard = Instance.new("Frame")
 	resetAllCard.Name = "ResetAllCard"
-	resetAllCard.LayoutOrder = 6
+	resetAllCard.LayoutOrder = 7
 	resetAllCard.Size = UDim2.new(1, -6, 0, 32)
 	resetAllCard.Position = UDim2.fromOffset(0, 252)
 	resetAllCard.BackgroundColor3 = DefaultTheme.RowBg
@@ -1599,6 +1647,31 @@ function YonohubGui.new(options)
 		resetSizeStroke,
 		liveStatsToggleStroke,
 	}
+
+	do
+		local fxCard = Instance.new("Frame")
+		fxCard.Name = "ThemeFxCard"
+		fxCard.LayoutOrder = 6
+		fxCard.Size = UDim2.new(1, -6, 0, 32)
+		fxCard.BackgroundColor3 = DefaultTheme.RowBg
+		fxCard.BorderSizePixel = 0
+		fxCard.ZIndex = 13
+		fxCard.Parent = settingPage
+		addCorner(fxCard, 8)
+		table.insert(rowStrokesList, addStroke(fxCard, lightenColor(DefaultTheme.Stroke, 0.2), 1.2))
+		local fxBtn, fxStroke = makeSettingActionBtn(
+			fxCard,
+			"ThemeFxToggleBtn",
+			UDim2.new(1, -16, 0, 22),
+			UDim2.fromOffset(8, 5),
+			"Theme FX: " .. (options.FX.Enabled and "ON" or "OFF"),
+			DefaultTheme.HeaderBg,
+			lightenColor(DefaultTheme.Stroke, 0.25)
+		)
+		options.FX.Btn = fxBtn
+		table.insert(settingUtilityButtons, fxBtn)
+		table.insert(settingUtilityStrokes, fxStroke)
+	end
 
 	local profileCard, avatarImg, avatarStroke
 	if showProfile then
@@ -2222,6 +2295,7 @@ function YonohubGui.new(options)
 			ShowFloatingButton = showFloatingButton,
 			SideLights = sideLightsEnabled,
 			ShowLiveStats = showLiveStats,
+			ThemeEffects = options.FX.Enabled,
 			Values = collectPersisted(),
 			PosXScale = savePositionEnabled and root.Position.X.Scale or nil,
 			PosXOffset = savePositionEnabled and root.Position.X.Offset or nil,
@@ -2324,6 +2398,591 @@ function YonohubGui.new(options)
 		end)
 	else
 		revealMainPanel()
+	end
+
+	-- ============================================================
+	-- THEME FX: efek animasi per tema (Sakura, Kemarau, Salju, dst.)
+	-- ============================================================
+	do
+		local rng = Random.new()
+		local C3 = Color3.fromRGB
+		local function rf(a, b) return a + (b - a) * rng:NextNumber() end
+		local function pick(tbl) return tbl[rng:NextInteger(1, #tbl)] end
+		local ROUND = UDim.new(0.5, 0)
+
+		local fxLayer = Instance.new("Frame")
+		fxLayer.Name = "ThemeFX"
+		fxLayer.Size = UDim2.fromScale(1, 1)
+		fxLayer.BackgroundTransparency = 1
+		fxLayer.BorderSizePixel = 0
+		fxLayer.Active = false
+		fxLayer.ClipsDescendants = true
+		fxLayer.ZIndex = 30
+		fxLayer.Parent = frame
+
+		local fxStage = nil
+		local fxUpdaters = {}
+		local fxCurrent = nil
+		local fxAccum, fxClock = 0, 0
+
+		local function addU(fn) fxUpdaters[#fxUpdaters + 1] = fn end
+
+		local function fxBox(parent, w, h, color, transp, corner)
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.Size = UDim2.fromOffset(w, h)
+			f.BackgroundColor3 = color
+			f.BackgroundTransparency = transp
+			f.BorderSizePixel = 0
+			f.Active = false
+			f.ZIndex = 31
+			f.Parent = parent
+			if corner then
+				local c = Instance.new("UICorner")
+				c.CornerRadius = corner
+				c.Parent = f
+			end
+			return f
+		end
+
+		local function fxDot(parent, size, color, transp)
+			return fxBox(parent, size, size, color, transp, ROUND)
+		end
+
+		local function fxText(parent, text, size, color)
+			local l = Instance.new("TextLabel")
+			l.AnchorPoint = Vector2.new(0.5, 0.5)
+			l.Size = UDim2.fromOffset(size + 8, size + 8)
+			l.BackgroundTransparency = 1
+			l.Text = text
+			l.TextSize = size
+			l.Font = Enum.Font.GothamBold
+			l.TextColor3 = color or Color3.new(1, 1, 1)
+			l.Active = false
+			l.ZIndex = 31
+			l.Parent = parent
+			return l
+		end
+
+		local function fxGradient(inst, rotation, colorKeys, transpKeys)
+			local g = Instance.new("UIGradient")
+			g.Rotation = rotation
+			local ck, tk = {}, {}
+			for _, k in ipairs(colorKeys) do ck[#ck + 1] = ColorSequenceKeypoint.new(k[1], k[2]) end
+			for _, k in ipairs(transpKeys) do tk[#tk + 1] = NumberSequenceKeypoint.new(k[1], k[2]) end
+			g.Color = ColorSequence.new(ck)
+			g.Transparency = NumberSequence.new(tk)
+			g.Parent = inst
+			return g
+		end
+
+		local function fxTint(parent, rotation, colorKeys, transpKeys)
+			local f = Instance.new("Frame")
+			f.Name = "Tint"
+			f.Size = UDim2.fromScale(1, 1)
+			f.BackgroundColor3 = Color3.new(1, 1, 1)
+			f.BorderSizePixel = 0
+			f.Active = false
+			f.ZIndex = 30
+			f.Parent = parent
+			fxGradient(f, rotation, colorKeys, transpKeys)
+			return f
+		end
+
+		local function fxFlower(parent, cx, cy, r)
+			for k = 0, 4 do
+				local a = math.rad(k * 72)
+				local p = fxDot(parent, r * 1.15, pick({ C3(255, 183, 209), C3(255, 205, 224), C3(255, 160, 195) }), 0.08)
+				p.Position = UDim2.fromOffset(cx + math.cos(a) * r * 0.8, cy + math.sin(a) * r * 0.8)
+			end
+			local c = fxDot(parent, r * 0.7, C3(255, 226, 120), 0)
+			c.Position = UDim2.fromOffset(cx, cy)
+		end
+
+		local FX = {}
+
+		-- ===================== SAKURA =====================
+		FX.Sakura = function(stage)
+			fxTint(stage, 90, { { 0, C3(255, 170, 205) }, { 1, C3(255, 120, 170) } }, { { 0, 0.86 }, { 0.6, 0.96 }, { 1, 0.9 } })
+
+			local tree = Instance.new("Frame")
+			tree.AnchorPoint = Vector2.new(1, 0)
+			tree.Position = UDim2.new(1, 0, 0, 40)
+			tree.Size = UDim2.fromOffset(112, 56)
+			tree.BackgroundTransparency = 1
+			tree.ZIndex = 31
+			tree.Parent = stage
+			local main = fxBox(tree, 108, 3, C3(98, 62, 56), 0.05, ROUND)
+			main.Position = UDim2.fromOffset(60, 26)
+			main.Rotation = -19
+			local twig = fxBox(tree, 40, 2, C3(98, 62, 56), 0.1, ROUND)
+			twig.Position = UDim2.fromOffset(46, 16)
+			twig.Rotation = -52
+			for _, f in ipairs({ { 12, 44, 5.5 }, { 36, 37, 5 }, { 64, 27, 6 }, { 92, 15, 5.5 }, { 104, 24, 4 }, { 40, 9, 4.5 } }) do
+				fxFlower(tree, f[1], f[2], f[3])
+			end
+			addU(function(_, t) tree.Rotation = math.sin(t * 0.8) * 1.6 end)
+
+			for _ = 1, 18 do
+				local w = rf(5, 9)
+				local p = fxBox(stage, w, w * 0.62, pick({ C3(255, 183, 209), C3(255, 150, 190), C3(255, 215, 228) }), rf(0.15, 0.45), ROUND)
+				local x0, y = rf(0, 1), rf(-0.1, 1)
+				local vy, amp, fq, ph = rf(0.09, 0.2), rf(0.02, 0.06), rf(0.8, 1.8), rf(0, 6.28)
+				local drift, rs = rf(0.01, 0.04), rf(-120, 120)
+				addU(function(dt, t)
+					y += vy * dt
+					x0 += drift * dt
+					if y > 1.08 then y = -0.08; x0 = rf(-0.1, 1) end
+					if x0 > 1.1 then x0 = -0.1 end
+					p.Position = UDim2.fromScale(x0 + math.sin(t * fq + ph) * amp, y)
+					p.Rotation += rs * dt
+					p.Size = UDim2.fromOffset(w, w * 0.62 * (0.55 + 0.45 * math.abs(math.sin(t * fq * 1.7 + ph))))
+				end)
+			end
+		end
+
+		-- ===================== KEMARAU =====================
+		FX.Kemarau = function(stage)
+			fxTint(stage, 90, { { 0, C3(255, 196, 110) }, { 1, C3(214, 120, 40) } }, { { 0, 0.88 }, { 0.55, 0.95 }, { 1, 0.8 } })
+
+			local sizes, trs, rings = { 150, 105, 72, 44 }, { 0.93, 0.88, 0.8, 0.5 }, {}
+			for i = 1, 4 do
+				local d = fxDot(stage, sizes[i], C3(255, 214, 120), trs[i])
+				d.Position = UDim2.fromScale(0.9, 0.22)
+				rings[i] = d
+			end
+			addU(function(_, t)
+				local k = 1 + 0.06 * math.sin(t * 1.4)
+				for i, d in ipairs(rings) do d.Size = UDim2.fromOffset(sizes[i] * k, sizes[i] * k) end
+			end)
+
+			for i = 1, 4 do
+				local ln = fxBox(stage, 10, 2, C3(255, 230, 170), 0.9, ROUND)
+				ln.Size = UDim2.new(0.8, 0, 0, 2)
+				local by, ph = 0.66 + i * 0.07, rf(0, 6)
+				addU(function(_, t)
+					ln.Position = UDim2.fromScale(0.5 + math.sin(t * 1.1 + ph) * 0.08, by + math.sin(t * 2 + ph) * 0.006)
+					ln.BackgroundTransparency = 0.86 + 0.08 * math.sin(t * 1.7 + ph)
+				end)
+			end
+
+			for _ = 1, 24 do
+				local d = fxDot(stage, rf(1.5, 3.5), pick({ C3(214, 178, 120), C3(236, 204, 150), C3(190, 150, 96) }), rf(0.35, 0.7))
+				local x, y, vx, ph = rf(0, 1), rf(0, 1), rf(0.03, 0.1), rf(0, 6)
+				addU(function(dt, t)
+					x += vx * dt
+					if x > 1.05 then x = -0.05; y = rf(0, 1) end
+					d.Position = UDim2.fromScale(x, y + math.sin(t * 1.3 + ph) * 0.02)
+				end)
+			end
+
+			for _ = 1, 5 do
+				local l = fxBox(stage, rf(8, 11), 4, pick({ C3(139, 90, 43), C3(165, 110, 50), C3(120, 76, 36) }), 0.15, ROUND)
+				local x, y, vx, vy, rs, ph = rf(0, 1), rf(0.1, 0.8), rf(0.05, 0.11), rf(0.01, 0.04), rf(90, 240), rf(0, 6)
+				addU(function(dt, t)
+					x += vx * dt
+					y += vy * dt
+					if x > 1.06 or y > 1.05 then x = -0.06; y = rf(0.05, 0.6) end
+					l.Position = UDim2.fromScale(x, y + math.sin(t * 2 + ph) * 0.015)
+					l.Rotation += rs * dt
+				end)
+			end
+		end
+
+		-- ===================== SALJU =====================
+		FX.Salju = function(stage)
+			fxTint(stage, 90, { { 0, C3(190, 225, 255) }, { 1, C3(120, 170, 230) } }, { { 0, 0.86 }, { 0.5, 0.96 }, { 1, 0.9 } })
+
+			local mound = fxBox(stage, 10, 16, C3(240, 248, 255), 0)
+			mound.Size = UDim2.new(1, 0, 0, 18)
+			mound.AnchorPoint = Vector2.new(0, 1)
+			mound.Position = UDim2.fromScale(0, 1)
+			fxGradient(mound, 90, { { 0, C3(240, 248, 255) }, { 1, C3(255, 255, 255) } }, { { 0, 1 }, { 1, 0.4 } })
+
+			for _ = 1, 36 do
+				local s = rf(1.5, 4.5)
+				local d = fxDot(stage, s, Color3.new(1, 1, 1), math.clamp(0.6 - s * 0.09, 0.08, 0.6))
+				local x, y, vy, amp, fq, ph = rf(0, 1), rf(-0.1, 1), 0.04 + s * 0.025, rf(0.01, 0.04), rf(0.6, 1.6), rf(0, 6.28)
+				addU(function(dt, t)
+					y += vy * dt
+					if y > 1.04 then y = -0.04; x = rf(0, 1) end
+					d.Position = UDim2.fromScale(x + math.sin(t * fq + ph) * amp, y)
+				end)
+			end
+
+			for _ = 1, 4 do
+				local f = fxText(stage, "❄", rf(11, 16), C3(220, 240, 255))
+				f.TextTransparency = 0.3
+				local x, y, vy, rs, ph = rf(0, 1), rf(-0.1, 1), rf(0.04, 0.08), rf(-50, 50), rf(0, 6)
+				addU(function(dt, t)
+					y += vy * dt
+					if y > 1.06 then y = -0.06; x = rf(0, 1) end
+					f.Position = UDim2.fromScale(x + math.sin(t * 0.9 + ph) * 0.03, y)
+					f.Rotation += rs * dt
+				end)
+			end
+		end
+
+		-- ===================== HALLOWEEN =====================
+		FX.Halloween = function(stage)
+			fxTint(stage, 90, { { 0, C3(120, 60, 180) }, { 1, C3(255, 120, 20) } }, { { 0, 0.86 }, { 0.5, 0.96 }, { 1, 0.82 } })
+
+			for _ = 1, 7 do
+				local col = pick({ C3(255, 140, 30), C3(170, 90, 255), C3(255, 170, 60) })
+				local halo = fxDot(stage, 20, col, 0.85)
+				local core = fxDot(stage, 6, col, 0.3)
+				local bx, by, rx, ry, sp, ph = rf(0.05, 0.95), rf(0.2, 0.9), rf(0.02, 0.06), rf(0.02, 0.05), rf(0.4, 1), rf(0, 6.28)
+				addU(function(_, t)
+					local px = bx + math.cos(t * sp + ph) * rx
+					local py = by + math.sin(t * sp * 1.3 + ph) * ry
+					halo.Position = UDim2.fromScale(px, py)
+					core.Position = UDim2.fromScale(px, py)
+					local pulse = 0.5 + 0.5 * math.sin(t * 2.4 + ph)
+					halo.BackgroundTransparency = 0.9 - pulse * 0.12
+					core.BackgroundTransparency = 0.5 - pulse * 0.25
+				end)
+			end
+
+			for _ = 1, 4 do
+				local bat = fxText(stage, "🦇", rf(14, 18))
+				local off, sp, base, ph = rf(0, 1.3), rf(0.04, 0.08), rf(0.2, 0.75), rf(0, 6)
+				addU(function(_, t)
+					local x = ((t * sp + off) % 1.3) - 0.15
+					bat.Position = UDim2.fromScale(x, base + math.sin(t * 1.3 + ph) * 0.07 + math.sin(t * 9 + ph) * 0.008)
+					bat.Rotation = math.sin(t * 7 + ph) * 14
+				end)
+			end
+
+			local glow = fxDot(stage, 44, C3(255, 140, 20), 0.8)
+			glow.Position = UDim2.fromScale(0.07, 0.93)
+			local pump = fxText(stage, "🎃", 24)
+			pump.Position = UDim2.fromScale(0.07, 0.93)
+			addU(function(_, t)
+				local bob = math.sin(t * 1.6) * 2
+				pump.Position = UDim2.new(0.07, 0, 0.93, bob)
+				glow.BackgroundTransparency = 0.78 + 0.08 * math.sin(t * 9) + 0.05 * math.sin(t * 23)
+			end)
+
+			local thread = fxBox(stage, 1, 10, C3(200, 200, 210), 0.5)
+			thread.AnchorPoint = Vector2.new(0.5, 0)
+			local spider = fxText(stage, "🕷", 13)
+			addU(function(_, t)
+				local len = 0.16 + 0.06 * math.sin(t * 0.7)
+				thread.Position = UDim2.fromScale(0.86, 0)
+				thread.Size = UDim2.new(0, 1, len, 0)
+				spider.Position = UDim2.fromScale(0.86, len)
+			end)
+		end
+
+		-- ===================== HUJAN =====================
+		FX.Hujan = function(stage)
+			fxTint(stage, 90, { { 0, C3(80, 100, 130) }, { 1, C3(40, 60, 90) } }, { { 0, 0.78 }, { 0.5, 0.9 }, { 1, 0.8 } })
+
+			for _ = 1, 42 do
+				local d = fxBox(stage, 1.2, rf(8, 15), C3(170, 205, 240), rf(0.45, 0.75))
+				d.Rotation = 12
+				local x, y, vy = rf(-0.1, 1.15), rf(0, 1), rf(0.9, 1.5)
+				addU(function(dt)
+					y += vy * dt
+					x -= vy * dt * 0.1
+					if y > 1.05 then y = -0.05; x = rf(0, 1.2) end
+					d.Position = UDim2.fromScale(x, y)
+				end)
+			end
+
+			for _ = 1, 7 do
+				local r = fxBox(stage, 4, 2, Color3.new(1, 1, 1), 1, ROUND)
+				local st = Instance.new("UIStroke")
+				st.Color = C3(190, 220, 250)
+				st.Thickness = 1
+				st.Transparency = 1
+				st.Parent = r
+				local life, x, y = rf(0, 1), rf(0.05, 0.95), rf(0.93, 0.995)
+				addU(function(dt)
+					life += dt * 1.1
+					if life > 1 then life = 0; x = rf(0.05, 0.95); y = rf(0.93, 0.995) end
+					r.Position = UDim2.fromScale(x, y)
+					r.Size = UDim2.fromOffset(4 + life * 20, 2 + life * 7)
+					st.Transparency = 0.35 + life * 0.65
+				end)
+			end
+
+			local flash = fxBox(stage, 10, 10, Color3.new(1, 1, 1), 1)
+			flash.Size = UDim2.fromScale(1, 1)
+			flash.Position = UDim2.fromScale(0.5, 0.5)
+			flash.ZIndex = 32
+			local nextF, ft = nil, nil
+			addU(function(dt, t)
+				if not nextF then nextF = t + rf(4, 9) end
+				if not ft and t > nextF then ft = 0 end
+				if ft then
+					ft += dt
+					local a = 0
+					if ft < 0.07 then a = 0.22
+					elseif ft < 0.13 then a = 0.04
+					elseif ft < 0.2 then a = 0.18
+					elseif ft < 0.6 then a = 0.18 * (1 - (ft - 0.2) / 0.4)
+					else ft = nil; nextF = t + rf(5, 12) end
+					flash.BackgroundTransparency = 1 - a
+				end
+			end)
+		end
+
+		-- ===================== CERAH =====================
+		FX.Cerah = function(stage)
+			fxTint(stage, 90, { { 0, C3(150, 215, 255) }, { 1, C3(255, 245, 190) } }, { { 0, 0.84 }, { 0.6, 0.95 }, { 1, 0.88 } })
+
+			local sx, sy = 0.9, 0.22
+			local rays = {}
+			for i = 0, 7 do
+				local c = Instance.new("Frame")
+				c.AnchorPoint = Vector2.new(0.5, 0.5)
+				c.Position = UDim2.fromScale(sx, sy)
+				c.Size = UDim2.fromOffset(112, 112)
+				c.BackgroundTransparency = 1
+				c.ZIndex = 31
+				c.Parent = stage
+				local ray = fxBox(c, 4, 30, C3(255, 236, 150), 0.3, ROUND)
+				ray.AnchorPoint = Vector2.new(0.5, 0)
+				ray.Position = UDim2.fromScale(0.5, 0)
+				fxGradient(ray, 90, { { 0, C3(255, 236, 150) }, { 1, C3(255, 220, 100) } }, { { 0, 1 }, { 1, 0.5 } })
+				rays[#rays + 1] = { c = c, base = i * 45 }
+			end
+			local sizes, trs, discs = { 96, 66, 44, 28 }, { 0.92, 0.82, 0.62, 0.15 }, {}
+			for i = 1, 4 do
+				local d = fxDot(stage, sizes[i], C3(255, 232, 120), trs[i])
+				d.Position = UDim2.fromScale(sx, sy)
+				discs[i] = d
+			end
+			addU(function(_, t)
+				local k = 1 + 0.05 * math.sin(t * 1.6)
+				for i, d in ipairs(discs) do d.Size = UDim2.fromOffset(sizes[i] * k, sizes[i] * k) end
+				for _, r in ipairs(rays) do r.c.Rotation = r.base + t * 12 end
+			end)
+
+			for _ = 1, 3 do
+				local cl = Instance.new("Frame")
+				cl.AnchorPoint = Vector2.new(0.5, 0.5)
+				cl.Size = UDim2.fromOffset(64, 24)
+				cl.BackgroundTransparency = 1
+				cl.ZIndex = 31
+				cl.Parent = stage
+				fxBox(cl, 40, 12, Color3.new(1, 1, 1), 0.78, ROUND).Position = UDim2.fromOffset(32, 16)
+				fxBox(cl, 28, 16, Color3.new(1, 1, 1), 0.78, ROUND).Position = UDim2.fromOffset(24, 10)
+				fxBox(cl, 24, 13, Color3.new(1, 1, 1), 0.78, ROUND).Position = UDim2.fromOffset(42, 11)
+				local x, y, v = rf(-0.1, 1), rf(0.15, 0.7), rf(0.012, 0.03)
+				addU(function(dt)
+					x += v * dt
+					if x > 1.15 then x = -0.15; y = rf(0.15, 0.7) end
+					cl.Position = UDim2.fromScale(x, y)
+				end)
+			end
+
+			for _ = 1, 12 do
+				local sp = fxDot(stage, rf(2, 4), pick({ C3(255, 255, 255), C3(255, 244, 170) }), 0.5)
+				sp.Position = UDim2.fromScale(rf(0.03, 0.97), rf(0.1, 0.95))
+				local f, ph = rf(1.2, 3), rf(0, 6)
+				addU(function(_, t) sp.BackgroundTransparency = 0.2 + 0.75 * math.abs(math.sin(t * f + ph)) end)
+			end
+		end
+
+		-- ===================== SUNSET =====================
+		FX.Sunset = function(stage)
+			fxTint(stage, 90, {
+				{ 0, C3(130, 70, 170) }, { 0.5, C3(255, 100, 130) }, { 1, C3(255, 150, 60) },
+			}, { { 0, 0.85 }, { 0.5, 0.9 }, { 1, 0.74 } })
+
+			local sizes, trs, sun = { 170, 124, 88, 58 }, { 0.9, 0.8, 0.6, 0.28 }, {}
+			local cols = { C3(255, 140, 80), C3(255, 130, 70), C3(255, 120, 60), C3(255, 170, 90) }
+			for i = 1, 4 do
+				local d = fxDot(stage, sizes[i], cols[i], trs[i])
+				d.Position = UDim2.fromScale(0.5, 1.02)
+				sun[i] = d
+			end
+			addU(function(_, t)
+				local k = 1 + 0.04 * math.sin(t * 1.1)
+				for i, d in ipairs(sun) do
+					d.Size = UDim2.fromOffset(sizes[i] * k, sizes[i] * k)
+					d.Position = UDim2.new(0.5, 0, 1.02, math.sin(t * 0.5) * 3)
+				end
+			end)
+
+			for i = 1, 3 do
+				local s = fxBox(stage, rf(90, 140), rf(5, 8), pick({ C3(255, 150, 170), C3(255, 190, 120) }), 0.78, ROUND)
+				local x, y, v = rf(0, 1), 0.14 + i * 0.12, rf(0.01, 0.025)
+				addU(function(dt)
+					x += v * dt
+					if x > 1.2 then x = -0.2 end
+					s.Position = UDim2.fromScale(x, y)
+				end)
+			end
+
+			for i = 1, 3 do
+				local b = Instance.new("Frame")
+				b.AnchorPoint = Vector2.new(0.5, 0.5)
+				b.Size = UDim2.fromOffset(16, 8)
+				b.BackgroundTransparency = 1
+				b.ZIndex = 31
+				b.Parent = stage
+				local wl = fxBox(b, 8, 1.6, C3(60, 30, 60), 0.15, ROUND)
+				wl.AnchorPoint = Vector2.new(1, 0.5)
+				wl.Position = UDim2.fromScale(0.5, 0.5)
+				local wr = fxBox(b, 8, 1.6, C3(60, 30, 60), 0.15, ROUND)
+				wr.AnchorPoint = Vector2.new(0, 0.5)
+				wr.Position = UDim2.fromScale(0.5, 0.5)
+				local off, sp, base, ph = rf(0, 1.3), rf(0.03, 0.06), 0.18 + i * 0.1, rf(0, 6)
+				addU(function(_, t)
+					local fl = math.sin(t * 6 + ph) * 28
+					wl.Rotation = -fl
+					wr.Rotation = fl
+					b.Position = UDim2.fromScale(((t * sp + off) % 1.3) - 0.15, base + math.sin(t * 0.9 + ph) * 0.03)
+				end)
+			end
+
+			for _ = 1, 12 do
+				local e = fxDot(stage, rf(1.5, 3), pick({ C3(255, 190, 90), C3(255, 130, 90) }), 0.4)
+				local x, y, vy, ph = rf(0, 1), rf(0, 1), rf(0.03, 0.08), rf(0, 6)
+				addU(function(dt, t)
+					y -= vy * dt
+					if y < -0.05 then y = 1.05; x = rf(0, 1) end
+					e.Position = UDim2.fromScale(x + math.sin(t + ph) * 0.02, y)
+					e.BackgroundTransparency = 0.3 + 0.6 * (1 - y)
+				end)
+			end
+		end
+
+		-- ===================== BINTANG (malam penuh bintang) =====================
+		FX.Bintang = function(stage)
+			fxTint(stage, 90, { { 0, C3(40, 30, 110) }, { 1, C3(10, 12, 40) } }, { { 0, 0.82 }, { 1, 0.9 } })
+
+			local aurora = fxBox(stage, 10, 10, Color3.new(1, 1, 1), 0)
+			aurora.Size = UDim2.fromScale(1, 0.5)
+			aurora.AnchorPoint = Vector2.new(0, 0)
+			aurora.Position = UDim2.fromScale(0, 0)
+			local ag = fxGradient(aurora, 90, {
+				{ 0, C3(60, 220, 180) }, { 0.5, C3(120, 140, 255) }, { 1, C3(180, 100, 255) },
+			}, { { 0, 1 }, { 0.35, 0.9 }, { 0.7, 0.94 }, { 1, 1 } })
+			addU(function(_, t)
+				ag.Offset = Vector2.new(0, math.sin(t * 0.35) * 0.12)
+				aurora.Position = UDim2.fromScale(math.sin(t * 0.2) * 0.03, 0)
+			end)
+
+			for _ = 1, 38 do
+				local s = rf(1, 2.6)
+				local d = fxDot(stage, s, pick({ Color3.new(1, 1, 1), C3(190, 210, 255), C3(255, 240, 190) }), 0.4)
+				d.Position = UDim2.fromScale(rf(0.02, 0.98), rf(0.02, 0.98))
+				local f, ph = rf(0.8, 2.6), rf(0, 6.28)
+				addU(function(_, t) d.BackgroundTransparency = 0.15 + 0.8 * (0.5 + 0.5 * math.sin(t * f + ph)) end)
+			end
+
+			for _ = 1, 3 do
+				local st = fxText(stage, "✦", rf(9, 13), C3(255, 244, 200))
+				st.Position = UDim2.fromScale(rf(0.05, 0.8), rf(0.1, 0.9))
+				local f, ph = rf(0.6, 1.4), rf(0, 6)
+				addU(function(_, t)
+					st.TextTransparency = 0.2 + 0.7 * (0.5 + 0.5 * math.sin(t * f + ph))
+					st.Rotation = math.sin(t * f + ph) * 12
+				end)
+			end
+
+			local mx, my = 0.9, 0.22
+			local halos = { { 70, 0.93 }, { 48, 0.86 }, { 34, 0.72 } }
+			local hd = {}
+			for i, h in ipairs(halos) do
+				hd[i] = fxDot(stage, h[1], C3(235, 235, 200), h[2])
+				hd[i].Position = UDim2.fromScale(mx, my)
+			end
+			local moon = fxDot(stage, 22, C3(246, 242, 208), 0.05)
+			moon.Position = UDim2.fromScale(mx, my)
+			for _, c in ipairs({ { -4, -3, 5 }, { 3, 2, 4 }, { -2, 5, 3 } }) do
+				local cr = fxDot(moon, c[3], C3(214, 206, 166), 0.35)
+				cr.Position = UDim2.new(0.5, c[1], 0.5, c[2])
+			end
+			addU(function(_, t)
+				for i, h in ipairs(halos) do
+					local k = 1 + 0.05 * math.sin(t * 0.9 + i)
+					hd[i].Size = UDim2.fromOffset(h[1] * k, h[1] * k)
+				end
+			end)
+
+			local meteor = fxBox(stage, 36, 1.6, Color3.new(1, 1, 1), 0, ROUND)
+			meteor.Rotation = 28
+			meteor.Visible = false
+			fxGradient(meteor, 0, { { 0, Color3.new(1, 1, 1) }, { 1, Color3.new(1, 1, 1) } }, { { 0, 1 }, { 1, 0 } })
+			local nextM, mt, sx0, sy0 = nil, nil, 0, 0
+			addU(function(dt, t)
+				if not nextM then nextM = t + rf(2, 5) end
+				if not mt and t > nextM then
+					mt = 0
+					sx0, sy0 = rf(0.1, 0.65), rf(0.02, 0.3)
+					meteor.Visible = true
+				end
+				if mt then
+					mt += dt
+					local p = mt / 0.9
+					if p >= 1 then
+						mt = nil
+						meteor.Visible = false
+						nextM = t + rf(4, 9)
+					else
+						meteor.Position = UDim2.fromScale(sx0 + p * 0.35, sy0 + p * 0.3)
+						meteor.BackgroundTransparency = math.clamp(p * 1.1 - 0.1, 0, 1)
+					end
+				end
+			end)
+		end
+
+		-- ===================== KONTROL =====================
+		local function fxStop()
+			table.clear(fxUpdaters)
+			if fxStage then
+				fxStage:Destroy()
+				fxStage = nil
+			end
+		end
+
+		local function fxApply(name)
+			fxCurrent = name
+			fxStop()
+			local builder = name and FX[name]
+			if not builder or not options.FX.Enabled then return end
+			fxStage = Instance.new("Frame")
+			fxStage.Name = "Stage"
+			fxStage.Size = UDim2.fromScale(1, 1)
+			fxStage.BackgroundTransparency = 1
+			fxStage.BorderSizePixel = 0
+			fxStage.Active = false
+			fxStage.ZIndex = 30
+			fxStage.Parent = fxLayer
+			local ok, err = pcall(builder, fxStage)
+			if not ok then
+				warn("[YonohubGui FX] " .. tostring(err))
+				fxStop()
+			end
+		end
+
+		local function fxRunAll(step)
+			for i = 1, #fxUpdaters do
+				fxUpdaters[i](step, fxClock)
+			end
+		end
+
+		track(RunService.Heartbeat:Connect(function(dt)
+			if isDestroyed or #fxUpdaters == 0 or not root.Visible then return end
+			fxAccum += dt
+			if fxAccum < 1 / 30 then return end
+			local step = math.min(fxAccum, 0.1)
+			fxAccum = 0
+			fxClock += step
+			local ok, err = pcall(fxRunAll, step)
+			if not ok then
+				warn("[YonohubGui FX] " .. tostring(err))
+				fxStop()
+			end
+		end))
+
+		options.FX.Apply = fxApply
+		options.FX.Refresh = function() fxApply(fxCurrent) end
 	end
 
 	local controller = {
@@ -2644,11 +3303,26 @@ function YonohubGui.new(options)
 		refreshSettingDrawer()
 		refreshVisual()
 		refreshChipVisual()
+		if options.FX.Apply then options.FX.Apply(themeData.Effect) end
 		if shouldSave ~= false then
 			saveSettingsNow()
 		end
 		fireEvent("ThemeChanged", currentThemeName, themeData)
 		return true
+	end
+
+	function controller:SetThemeEffects(enabled, shouldSave)
+		options.FX.Enabled = enabled == true
+		if options.FX.Refresh then options.FX.Refresh() end
+		if options.FX.Btn then
+			options.FX.Btn.Text = "Theme FX: " .. (options.FX.Enabled and "ON" or "OFF")
+		end
+		if shouldSave ~= false then saveSettingsNow() end
+		return options.FX.Enabled
+	end
+
+	function controller:GetThemeEffects()
+		return options.FX.Enabled
 	end
 
 	function controller:GetTheme()
@@ -6049,6 +6723,13 @@ function YonohubGui.new(options)
 			draggingOpacity = nil
 		end
 	end))
+
+	if options.FX.Btn then
+		options.FX.Btn.MouseButton1Click:Connect(function()
+			local on = controller:SetThemeEffects(not options.FX.Enabled, true)
+			notify("Theme FX: " .. (on and "ON" or "OFF"))
+		end)
+	end
 
 	toastToggleBtn.MouseButton1Click:Connect(function()
 		showToast = not showToast
