@@ -101,6 +101,23 @@ do
 	}
 end
 
+do
+	local F = Enum.Font
+	local function ff(regular, bold) return { Regular = regular, Bold = bold or regular } end
+	ColorThemes.Aurora.Font = ff(F.Roboto)
+	ColorThemes.Senja.Font = ff(F.Kalam)
+	ColorThemes.Lautan.Font = ff(F.Ubuntu)
+	ColorThemes.Neon.Font = ff(F.Code)
+	ColorThemes.Sakura.Font = ff(F.Nunito)
+	ColorThemes.Kemarau.Font = ff(F.SpecialElite)
+	ColorThemes.Salju.Font = ff(F.Jura)
+	ColorThemes.Halloween.Font = ff(F.Fondamento, F.Creepster)
+	ColorThemes.Hujan.Font = ff(F.Oswald)
+	ColorThemes.Cerah.Font = ff(F.TitilliumWeb)
+	ColorThemes.Sunset.Font = ff(F.JosefinSans)
+	ColorThemes.Bintang.Font = ff(F.Sarpanch)
+end
+
 local PalettePresets = {
 	Color3.fromRGB(88, 138, 255),
 	Color3.fromRGB(16, 185, 129),
@@ -523,7 +540,7 @@ function YonohubGui.new(options)
 	local showFloatingButton = options.ShowFloatingButton ~= false
 	local showProfile = options.ShowProfile ~= false
 	local showLiveStats = options.ShowLiveStats ~= false
-	options.FX = { Enabled = options.ThemeEffects ~= false }
+	options.FX = { Enabled = options.ThemeEffects ~= false, FontEnabled = options.ThemeFont ~= false }
 	local footerText = options.FooterText or "Yonohub"
 	local showFooter = options.ShowFooter ~= false
 	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
@@ -576,6 +593,9 @@ function YonohubGui.new(options)
 		end
 		if type(savedData.ThemeEffects) == "boolean" then
 			options.FX.Enabled = savedData.ThemeEffects
+		end
+		if type(savedData.ThemeFont) == "boolean" then
+			options.FX.FontEnabled = savedData.ThemeFont
 		end
 	end
 
@@ -1662,7 +1682,7 @@ function YonohubGui.new(options)
 		local fxBtn, fxStroke = makeSettingActionBtn(
 			fxCard,
 			"ThemeFxToggleBtn",
-			UDim2.new(1, -16, 0, 22),
+			UDim2.new(0.5, -11, 0, 22),
 			UDim2.fromOffset(8, 5),
 			"Theme FX: " .. (options.FX.Enabled and "ON" or "OFF"),
 			DefaultTheme.HeaderBg,
@@ -1671,6 +1691,18 @@ function YonohubGui.new(options)
 		options.FX.Btn = fxBtn
 		table.insert(settingUtilityButtons, fxBtn)
 		table.insert(settingUtilityStrokes, fxStroke)
+		local fontBtn, fontStroke = makeSettingActionBtn(
+			fxCard,
+			"ThemeFontToggleBtn",
+			UDim2.new(0.5, -11, 0, 22),
+			UDim2.new(0.5, 3, 0, 5),
+			"Theme Font: " .. (options.FX.FontEnabled and "ON" or "OFF"),
+			DefaultTheme.HeaderBg,
+			lightenColor(DefaultTheme.Stroke, 0.25)
+		)
+		options.FX.FontBtn = fontBtn
+		table.insert(settingUtilityButtons, fontBtn)
+		table.insert(settingUtilityStrokes, fontStroke)
 	end
 
 	local profileCard, avatarImg, avatarStroke
@@ -2296,6 +2328,7 @@ function YonohubGui.new(options)
 			SideLights = sideLightsEnabled,
 			ShowLiveStats = showLiveStats,
 			ThemeEffects = options.FX.Enabled,
+			ThemeFont = options.FX.FontEnabled,
 			Values = collectPersisted(),
 			PosXScale = savePositionEnabled and root.Position.X.Scale or nil,
 			PosXOffset = savePositionEnabled and root.Position.X.Offset or nil,
@@ -2985,6 +3018,58 @@ function YonohubGui.new(options)
 		options.FX.Refresh = function() fxApply(fxCurrent) end
 	end
 
+	-- ============================================================
+	-- THEME FONT: font mengikuti tema (regular/bold dipetakan dari Gotham)
+	-- ============================================================
+	do
+		local baseFont = setmetatable({}, { __mode = "k" })
+		local current = nil
+		local GOTHAM = {
+			[Enum.Font.Gotham] = false,
+			[Enum.Font.GothamMedium] = false,
+			[Enum.Font.GothamSemibold] = true,
+			[Enum.Font.GothamBold] = true,
+			[Enum.Font.GothamBlack] = true,
+		}
+
+		local function style(i)
+			if not (i:IsA("TextLabel") or i:IsA("TextButton") or i:IsA("TextBox")) then return end
+			local b = baseFont[i]
+			if b == nil then
+				if not current then return end
+				if i:FindFirstAncestor("ThemeFX") then baseFont[i] = false return end
+				local isBold = GOTHAM[i.Font]
+				if isBold == nil then baseFont[i] = false return end
+				b = { font = i.Font, bold = isBold }
+				baseFont[i] = b
+			elseif b == false then
+				return
+			end
+			if current then
+				i.Font = b.bold and current.Bold or current.Regular
+			else
+				i.Font = b.font
+			end
+		end
+
+		options.FX.ApplyFont = function(themeData)
+			current = (options.FX.FontEnabled and themeData and themeData.Font) or nil
+			for _, d in ipairs(gui:GetDescendants()) do
+				style(d)
+			end
+		end
+		options.FX.RefreshFont = function()
+			local t = ColorThemes[currentThemeName]
+			options.FX.ApplyFont(t)
+		end
+
+		track(gui.DescendantAdded:Connect(function(d)
+			if current or baseFont[d] ~= nil then
+				task.defer(style, d)
+			end
+		end))
+	end
+
 	local controller = {
 		ScreenGui = gui,
 		MainPanel = frame,
@@ -3304,6 +3389,7 @@ function YonohubGui.new(options)
 		refreshVisual()
 		refreshChipVisual()
 		if options.FX.Apply then options.FX.Apply(themeData.Effect) end
+		if options.FX.ApplyFont then options.FX.ApplyFont(themeData) end
 		if shouldSave ~= false then
 			saveSettingsNow()
 		end
@@ -3319,6 +3405,20 @@ function YonohubGui.new(options)
 		end
 		if shouldSave ~= false then saveSettingsNow() end
 		return options.FX.Enabled
+	end
+
+	function controller:SetThemeFont(enabled, shouldSave)
+		options.FX.FontEnabled = enabled == true
+		if options.FX.RefreshFont then options.FX.RefreshFont() end
+		if options.FX.FontBtn then
+			options.FX.FontBtn.Text = "Theme Font: " .. (options.FX.FontEnabled and "ON" or "OFF")
+		end
+		if shouldSave ~= false then saveSettingsNow() end
+		return options.FX.FontEnabled
+	end
+
+	function controller:GetThemeFont()
+		return options.FX.FontEnabled
 	end
 
 	function controller:GetThemeEffects()
@@ -6723,6 +6823,13 @@ function YonohubGui.new(options)
 			draggingOpacity = nil
 		end
 	end))
+
+	if options.FX.FontBtn then
+		options.FX.FontBtn.MouseButton1Click:Connect(function()
+			local on = controller:SetThemeFont(not options.FX.FontEnabled, true)
+			notify("Theme Font: " .. (on and "ON" or "OFF"))
+		end)
+	end
 
 	if options.FX.Btn then
 		options.FX.Btn.MouseButton1Click:Connect(function()

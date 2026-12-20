@@ -533,6 +533,12 @@ function Rayfield:SetThemeEffects(enabled)
 	end
 end
 
+function Rayfield:SetThemeFont(enabled)
+	if state.ui then
+		state.ui:SetThemeFont(enabled == true, true)
+	end
+end
+
 function Rayfield:SetVisibility(visible)
 	if state.ui then
 		state.ui:SetVisible(visible == true)
