@@ -150,7 +150,7 @@ function Rayfield:CreateWindow(settings)
 	state.mainRenamed = false
 
 	local cfg = settings.ConfigurationSaving
-	state.persist = type(cfg) == "table" and cfg.Enabled == true
+	state.persist = env.YonohubGuiAutoSave ~= false -- auto save semua elemen
 	local saveKey = tostring((type(cfg) == "table" and cfg.FileName) or settings.Name or "RayfieldCompat")
 
 	local ui = YonohubGui.new({
@@ -201,10 +201,11 @@ function Rayfield:CreateWindow(settings)
 		local Tab = {}
 
 		local function persistOpt(flag)
-			return state.persist and flag ~= nil
+			return state.persist
 		end
-		local function makeId(flag, kind)
-			return flag and tostring(flag) or nextId(kind)
+		-- Id harus sama di setiap execute agar nilai bisa dimuat lagi
+		local function makeId(flag, kind, name)
+			return flag and tostring(flag) or ("RF_" .. tabName .. "_" .. kind .. "_" .. tostring(name or kind))
 		end
 		local function register(flag, obj)
 			if flag then
@@ -289,7 +290,7 @@ function Rayfield:CreateWindow(settings)
 			s = s or {}
 			local obj = { CurrentValue = s.CurrentValue == true, Type = "Toggle", Flag = s.Flag }
 			local id = ui:AddToggle({
-				Id = makeId(s.Flag, "toggle"),
+				Id = makeId(s.Flag, "toggle", s.Name),
 				Label = tostring(s.Name or "Toggle"),
 				Default = obj.CurrentValue,
 				Tab = tabName,
@@ -312,7 +313,7 @@ function Rayfield:CreateWindow(settings)
 			local range = type(s.Range) == "table" and s.Range or { 0, 100 }
 			local obj = { CurrentValue = s.CurrentValue or range[1], Type = "Slider", Flag = s.Flag }
 			local id = ui:AddSlider({
-				Id = makeId(s.Flag, "slider"),
+				Id = makeId(s.Flag, "slider", s.Name),
 				Label = tostring(s.Name or "Slider"),
 				Min = range[1],
 				Max = range[2],
@@ -338,7 +339,7 @@ function Rayfield:CreateWindow(settings)
 			s = s or {}
 			local obj = { CurrentValue = tostring(s.CurrentValue or ""), Type = "Input", Flag = s.Flag }
 			local id = ui:AddInput({
-				Id = makeId(s.Flag, "input"),
+				Id = makeId(s.Flag, "input", s.Name),
 				Label = tostring(s.Name or "Input"),
 				Default = obj.CurrentValue,
 				Placeholder = tostring(s.PlaceholderText or "Ketik..."),
@@ -348,7 +349,11 @@ function Rayfield:CreateWindow(settings)
 					obj.CurrentValue = t
 				end,
 			})
+			local default = obj.CurrentValue
 			obj.CurrentValue = tostring(ui:GetValue(id) or "")
+			if obj.CurrentValue ~= default then
+				task.defer(call, s.Callback, obj.CurrentValue)
+			end
 
 			local row = ui:GetItem(id)
 			local box = row and findTextBox(row)
@@ -379,7 +384,7 @@ function Rayfield:CreateWindow(settings)
 
 			if multi then
 				id = ui:AddMultiDropdown({
-					Id = makeId(s.Flag, "dropdown"),
+					Id = makeId(s.Flag, "dropdown", s.Name),
 					Label = tostring(s.Name or "Dropdown"),
 					Options = options,
 					Default = current,
@@ -393,7 +398,7 @@ function Rayfield:CreateWindow(settings)
 				obj.CurrentOption = ui:GetValue(id) or {}
 			else
 				id = ui:AddDropdown({
-					Id = makeId(s.Flag, "dropdown"),
+					Id = makeId(s.Flag, "dropdown", s.Name),
 					Label = tostring(s.Name or "Dropdown"),
 					Options = options,
 					Default = current[1],
@@ -404,7 +409,12 @@ function Rayfield:CreateWindow(settings)
 						call(s.Callback, { v })
 					end,
 				})
-				obj.CurrentOption = { ui:GetValue(id) }
+				local value = ui:GetValue(id)
+				obj.CurrentOption = { value }
+				local default = current[1] or options[1]
+				if value ~= nil and value ~= default then
+					task.defer(call, s.Callback, { value })
+				end
 			end
 
 			function obj:Set(newOptions)
@@ -435,7 +445,7 @@ function Rayfield:CreateWindow(settings)
 			local obj = { CurrentKeybind = defaultKey.Name, Type = "Keybind", Flag = s.Flag }
 			local hold = s.HoldToInteract == true
 			local id = ui:AddKeybind({
-				Id = makeId(s.Flag, "keybind"),
+				Id = makeId(s.Flag, "keybind", s.Name),
 				Label = tostring(s.Name or "Keybind"),
 				Default = defaultKey,
 				Tab = tabName,
@@ -484,7 +494,7 @@ function Rayfield:CreateWindow(settings)
 			local startColor = typeof(s.Color) == "Color3" and s.Color or Color3.fromRGB(255, 255, 255)
 			local obj = { Color = startColor, Type = "ColorPicker", Flag = s.Flag }
 			local id = ui:AddColorPicker({
-				Id = makeId(s.Flag, "color"),
+				Id = makeId(s.Flag, "color", s.Name),
 				Label = tostring(s.Name or "Color"),
 				Default = startColor,
 				Tab = tabName,
