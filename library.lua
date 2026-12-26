@@ -307,7 +307,7 @@ local function panggil(fn, ...)
 end
 
 -- ===== FOOTER OPSIONAL (opsi.profil / opsi.fps) =====
-local yBawah, status = 16, nil
+local yBawah, status = 24, nil
 if opsi.profil then
 	local pemain = Players.LocalPlayer
 	local kartuProfil = buat("Frame", {
@@ -343,12 +343,18 @@ local ruangBawah = yBawah
 
 -- ===== HALAMAN DAN TAB =====
 local tabs, aktifTab, setelanTerbuka, atasHal = {}, nil, false, 10
-local barTab = buat("Frame", {
-	Size = UDim2.new(1, -24, 0, 30), Position = UDim2.fromOffset(12, 10),
-	BackgroundTransparency = 1, Visible = false,
+local ruangTab = 0
+local barTab = buat("Frame", { -- navigasi bawah seperti aplikasi HP
+	Size = UDim2.new(1, -24, 0, 42), Position = UDim2.new(0, 12, 1, -(ruangBawah + 42)),
+	BackgroundColor3 = C.kartu, Visible = false,
 }, badan)
+sudut(barTab, 21)
+buat("UIPadding", {
+	PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4),
+	PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4),
+}, barTab)
 buat("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder,
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
 }, barTab)
 
 local function buatHal(nama)
@@ -362,13 +368,13 @@ end
 local halSet = buatHal("Pengaturan")
 
 local function ukurHal(hal)
-	hal.Size = UDim2.new(1, -24, 1, -(atasHal + ruangBawah))
+	hal.Size = UDim2.new(1, -24, 1, -(atasHal + ruangBawah + ruangTab))
 	hal.Position = UDim2.fromOffset(12, atasHal)
 end
 local function tata() -- bar tab hanya muncul kalau ada 2 tab atau lebih
 	local tampilBar = #tabs >= 2 and not setelanTerbuka
 	barTab.Visible = tampilBar
-	atasHal = tampilBar and 50 or 10
+	ruangTab = tampilBar and 50 or 0
 	for _, t in ipairs(tabs) do ukurHal(t.hal) end
 	ukurHal(halSet)
 end
@@ -400,7 +406,7 @@ local function buatTab(nama)
 		AutoButtonColor = false, LayoutOrder = #tabs + 1, TextScaled = true,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, barTab)
-	sudut(tombol, 15)
+	sudut(tombol, 17)
 	buat("UITextSizeConstraint", {MaxTextSize = 13, MinTextSize = 8}, tombol)
 	buat("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, tombol)
 	local t = {nama = nama, tombol = tombol, hal = buatHal(nama), bobot = math.max(utf8.len(nama) or 8, 8)}
@@ -409,7 +415,7 @@ local function buatTab(nama)
 	for _, x in ipairs(tabs) do total = total + x.bobot end
 	for _, x in ipairs(tabs) do
 		local porsi = x.bobot / total
-		x.tombol.Size = UDim2.new(porsi, -8 * (n - 1) * porsi, 1, 0)
+		x.tombol.Size = UDim2.new(porsi, -4 * (n - 1) * porsi, 1, 0)
 	end
 	tombol.Activated:Connect(function()
 		setelanTerbuka, aktifTab = false, t
@@ -425,14 +431,12 @@ local urutan = 0
 local function baris(hal, teks)
 	urutan = urutan + 1
 	local wadah = buat("Frame", {Size = UDim2.new(1, -8, 0, 43), BackgroundTransparency = 1, LayoutOrder = urutan}, hal)
-	sudut(buat("Frame", {
-		Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 3), BackgroundColor3 = C.tepi,
-	}, wadah), 14)
 	local b = buat("TextButton", {
 		Text = "", Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = C.kartu,
 		AutoButtonColor = false, ClipsDescendants = true,
 	}, wadah)
-	sudut(b, 14)
+	sudut(b, 12)
+	buat("UIStroke", {Color = Color3.new(1, 1, 1), Transparency = 0.9, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
 	b.InputBegan:Connect(function(i)
 		if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
 		local x = (i.Position.X - b.AbsolutePosition.X) / skala.Scale
@@ -1338,8 +1342,8 @@ btnTutup.Activated:Connect(tutupPanel)
 -- ===== PEGANGAN UKURAN (pojok kanan bawah) =====
 -- Lebar dan tinggi bebas. Teks baru ikut membesar kalau panel dilebarkan DAN ditinggikan.
 pegang = buat("TextButton", {
-	Text = "◢", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -42, 1, -42),
-	BackgroundTransparency = 1, TextColor3 = C.aksen, TextSize = 16, Font = FONT_JUDUL,
+	Text = "◢", Size = UDim2.fromOffset(20, 20), Position = UDim2.new(1, -28, 1, -22),
+	BackgroundTransparency = 1, TextColor3 = C.aksen, TextSize = 11, Font = FONT_JUDUL,
 	TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Bottom,
 	ZIndex = 10, AutoButtonColor = false,
 }, muka)
@@ -1375,7 +1379,7 @@ local r2 = UIS.InputEnded:Connect(function(i)
 	for _, hal in ipairs(daftarHal) do
 		if hal.Visible then
 			local isi = hal:FindFirstChildOfClass("UIListLayout").AbsoluteContentSize.Y / skala.Scale
-			local pas = math.clamp(math.ceil(isi) + TH + atasHal + ruangBawah, TINGGI_MIN, TINGGI_MAKS)
+			local pas = math.clamp(math.ceil(isi) + TH + atasHal + ruangBawah + ruangTab, TINGGI_MIN, TINGGI_MAKS)
 			if math.abs(tinggi - pas) < 30 then
 				tinggi = pas
 				tween(root, {Size = UDim2.fromOffset(lebar, tinggi)})
