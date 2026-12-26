@@ -526,6 +526,109 @@ local function createSlim3DToggleButton(parent, width, height, pos)
 	return btn, stroke, lip, topHighlight
 end
 
+-- === ANTI KEPENCET SAAT SCROLL ===
+local ScrollGuard = { SLOP = 8, lastMove = setmetatable({}, { __mode = "k" }) }
+
+function ScrollGuard.isPress(input)
+	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+end
+
+-- catat posisi semua ScrollingFrame induk saat mulai disentuh
+function ScrollGuard.snapshot(inst)
+	local snap = { clock = os.clock(), frames = {} }
+	local p = inst
+	while p do
+		if p:IsA("ScrollingFrame") then
+			local sf = p
+			if ScrollGuard.lastMove[sf] == nil then
+				ScrollGuard.lastMove[sf] = 0
+				sf:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+					ScrollGuard.lastMove[sf] = os.clock()
+				end)
+			end
+			snap.frames[sf] = sf.CanvasPosition
+		end
+		p = p.Parent
+	end
+	return snap
+end
+
+function ScrollGuard.scrolled(snap)
+	for sf, pos in pairs(snap.frames) do
+		if (sf.CanvasPosition - pos).Magnitude > 2 or ScrollGuard.lastMove[sf] >= snap.clock - 0.08 then
+			return true
+		end
+	end
+	return false
+end
+
+-- tap hanya dihitung kalau jari tidak bergeser dan halaman tidak scroll
+function ScrollGuard.tap(target, onTap, extra)
+	local lastClock = 0
+	local press, start, snap, moved
+	local function bind(obj)
+		obj.InputBegan:Connect(function(input)
+			if ScrollGuard.isPress(input) and press ~= input then
+				press, start, moved = input, input.Position, false
+				snap = ScrollGuard.snapshot(obj)
+			end
+		end)
+		obj.InputChanged:Connect(function(input)
+			if press == input and (input.Position - start).Magnitude > ScrollGuard.SLOP then
+				moved = true
+			end
+		end)
+		obj.InputEnded:Connect(function(input)
+			if press ~= input then return end
+			press = nil
+			if moved or input.UserInputState == Enum.UserInputState.Cancel then return end
+			if (input.Position - start).Magnitude > ScrollGuard.SLOP or ScrollGuard.scrolled(snap) then return end
+			local now = os.clock()
+			if now - lastClock < 0.14 then return end
+			lastClock = now
+			onTap(input.Position.X)
+		end)
+	end
+	bind(target)
+	if extra then bind(extra) end
+end
+
+-- slider: di HP baru berubah kalau digeser ke samping atau di-tap
+function ScrollGuard.drag(frame, track, onBegin, onMove)
+	local active, start, snap, sliding
+	frame.InputBegan:Connect(function(input)
+		if frame:FindFirstChild("DisabledOverlay") or not ScrollGuard.isPress(input) then return end
+		active, start = input, input.Position
+		snap = ScrollGuard.snapshot(frame)
+		sliding = input.UserInputType == Enum.UserInputType.MouseButton1
+		if sliding then onBegin(input.Position.X) end
+	end)
+	track(UIS.InputChanged:Connect(function(input)
+		if not active then return end
+		local mouse = active.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement
+		if input ~= active and not mouse then return end
+		if not sliding then
+			local d = input.Position - start
+			if d.Magnitude <= ScrollGuard.SLOP then return end
+			if math.abs(d.Y) >= math.abs(d.X) or ScrollGuard.scrolled(snap) then
+				active = nil -- ini scroll, bukan geser slider
+				return
+			end
+			sliding = true
+			onBegin(start.X)
+		end
+		onMove(input.Position.X)
+	end))
+	track(UIS.InputEnded:Connect(function(input)
+		if active ~= input then return end
+		active = nil
+		if not sliding and input.UserInputState ~= Enum.UserInputState.Cancel
+			and (input.Position - start).Magnitude <= ScrollGuard.SLOP and not ScrollGuard.scrolled(snap) then
+			onBegin(input.Position.X)
+		end
+	end))
+end
+
 function YonohubGui.new(options)
 	options = options or {}
 
@@ -2235,56 +2338,12 @@ function YonohubGui.new(options)
 	S.extraProgressSetters = {}
 	S.extraBadgeRows = {}
 	S.extraThemeRefreshers = {}
-	local TAP_SLOP = 8
 
 	local function bindSafeTap(targetFrame, actionBtn, onTap)
-		local lastClock = 0
-		local function fire(xPos)
+		ScrollGuard.tap(targetFrame, function(xPos)
 			if targetFrame:FindFirstChild("DisabledOverlay") then return end
-			local now = os.clock()
-			if now - lastClock < 0.14 then return end
-			lastClock = now
 			onTap(xPos)
-		end
-
-		if actionBtn then
-			actionBtn.MouseButton1Click:Connect(function()
-				fire(nil)
-			end)
-		end
-
-		local pressInput = nil
-		local pressStart = nil
-		local movedTooFar = false
-
-		targetFrame.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				pressInput = input
-				pressStart = input.Position
-				movedTooFar = false
-			end
-		end)
-
-		targetFrame.InputChanged:Connect(function(input)
-			if pressInput and input == pressInput and pressStart then
-				if (input.Position - pressStart).Magnitude > TAP_SLOP then
-					movedTooFar = true
-				end
-			end
-		end)
-
-		targetFrame.InputEnded:Connect(function(input)
-			if pressInput and input == pressInput then
-				local wasTap = not movedTooFar
-				local endPos = input.Position
-				pressInput = nil
-				pressStart = nil
-				movedTooFar = false
-				if wasTap then
-					fire(endPos.X)
-				end
-			end
-		end)
+		end, actionBtn)
 	end
 
 	local function snapshotSerializable()
@@ -4597,7 +4656,7 @@ function YonohubGui.new(options)
 					end,
 				})
 
-				oItem.MouseButton1Click:Connect(function()
+				ScrollGuard.tap(oItem, function()
 					selectOption(optVal, true, true)
 				end)
 			end
@@ -4636,7 +4695,7 @@ function YonohubGui.new(options)
 
 		rebuildDropdownOptions(optionsList, startVal, false)
 
-		dBtn.MouseButton1Click:Connect(function()
+		ScrollGuard.tap(dBtn, function()
 			isOpen = not isOpen
 			if not isOpen then
 				filterQuery = ""
@@ -4937,7 +4996,7 @@ function YonohubGui.new(options)
 					end,
 				})
 
-				oItem.MouseButton1Click:Connect(function()
+				ScrollGuard.tap(oItem, function()
 					selectedMap[optVal] = not selectedMap[optVal]
 					local arr = getSelectedArray()
 					refreshMultiVisual()
@@ -4984,7 +5043,7 @@ function YonohubGui.new(options)
 
 		rebuildMultiOptions(initialOptions, startList, false)
 
-		mdBtn.MouseButton1Click:Connect(function()
+		ScrollGuard.tap(mdBtn, function()
 			isOpen = not isOpen
 			if not isOpen then
 				filterQuery = ""
@@ -5114,7 +5173,7 @@ function YonohubGui.new(options)
 			end,
 		})
 
-		kbBtn.MouseButton1Click:Connect(function()
+		ScrollGuard.tap(kbBtn, function()
 			listening = true
 			kbBtn.Text = "..."
 			kbBtn.BackgroundColor3 = currentAccentColor
@@ -5297,23 +5356,7 @@ function YonohubGui.new(options)
 				onRatio(r)
 			end
 
-			bar.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					dragging = input
-					apply(input.Position.X)
-				end
-			end)
-			track(UIS.InputChanged:Connect(function(input)
-				if not dragging then return end
-				if input == dragging or (dragging.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
-					apply(input.Position.X)
-				end
-			end))
-			track(UIS.InputEnded:Connect(function(input)
-				if dragging == input then
-					dragging = nil
-				end
-			end))
+			ScrollGuard.drag(bar, track, apply, apply)
 
 			return grad, knob
 		end
@@ -5356,7 +5399,7 @@ function YonohubGui.new(options)
 			chip.ZIndex = 7
 			chip.Parent = presetHolder
 			addCorner(chip, 4)
-			chip.MouseButton1Click:Connect(function()
+			ScrollGuard.tap(chip, function()
 				if S.extraColorSetters[id] then
 					S.extraColorSetters[id](c, true)
 				end
@@ -5393,7 +5436,7 @@ function YonohubGui.new(options)
 
 		S.extraColorSetters[id] = setColorInternal
 
-		swatchBtn.MouseButton1Click:Connect(function()
+		ScrollGuard.tap(swatchBtn, function()
 			isOpen = not isOpen
 			cpRow.Size = UDim2.new(1, -6, 0, isOpen and openHeight or closedHeight)
 			if manualPages[targetParent] then
@@ -5707,26 +5750,7 @@ function YonohubGui.new(options)
 			setSliderVal(defaultVal, shouldFire)
 		end)
 
-		sRow.InputBegan:Connect(function(input)
-			if sRow:FindFirstChild("DisabledOverlay") then return end
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				draggingSlider = input
-				applyX(input.Position.X)
-			end
-		end)
-
-		track(UIS.InputChanged:Connect(function(input)
-			if not draggingSlider then return end
-			if input == draggingSlider or (draggingSlider.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
-				applyX(input.Position.X)
-			end
-		end))
-
-		track(UIS.InputEnded:Connect(function(input)
-			if draggingSlider == input then
-				draggingSlider = nil
-			end
-		end))
+		ScrollGuard.drag(sRow, track, applyX, applyX)
 
 		if loadedFromSave and type(onChange) == "function" then
 			task.defer(safeCall, onChange, currentVal)
@@ -6113,7 +6137,7 @@ function YonohubGui.new(options)
 			pad.PaddingLeft = UDim.new(0, 8)
 			pad.Parent = b
 			table.insert(buttons, { btn = b, value = optVal })
-			b.MouseButton1Click:Connect(function()
+			ScrollGuard.tap(b, function()
 				if row:FindFirstChild("DisabledOverlay") then return end
 				setSelected(optVal, true)
 			end)
@@ -6264,7 +6288,7 @@ function YonohubGui.new(options)
 					return currentAccentColor
 				end,
 			})
-			b.MouseButton1Click:Connect(function()
+			ScrollGuard.tap(b, function()
 				if row:FindFirstChild("DisabledOverlay") then return end
 				if type(def.OnClick) == "function" then
 					task.spawn(safeCall, def.OnClick)
@@ -6411,27 +6435,11 @@ function YonohubGui.new(options)
 			setRange(nl, nh, true)
 		end
 
-		row.InputBegan:Connect(function(input)
-			if row:FindFirstChild("DisabledOverlay") then return end
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				dragging = input
-				local v = valueAt(input.Position.X)
-				activeHandle = (math.abs(v - lo) <= math.abs(v - hi)) and "lo" or "hi"
-				applyX(input.Position.X)
-			end
-		end)
-		track(UIS.InputChanged:Connect(function(input)
-			if not dragging then return end
-			if input == dragging or (dragging.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement) then
-				applyX(input.Position.X)
-			end
-		end))
-		track(UIS.InputEnded:Connect(function(input)
-			if dragging == input then
-				dragging = nil
-			end
-		end))
-
+		ScrollGuard.drag(row, track, function(xPos)
+			local v = valueAt(xPos)
+			activeHandle = (math.abs(v - lo) <= math.abs(v - hi)) and "lo" or "hi"
+			applyX(xPos)
+		end, applyX)
 		if loaded and type(onChange) == "function" then
 			task.defer(safeCall, onChange, lo, hi)
 		end
