@@ -22,7 +22,8 @@ local NAMA = "Hub_" .. namaFile
 local FONT_JUDUL = Enum.Font.GothamBold
 local FONT_ISI = Enum.Font.GothamMedium
 
-local L, T, TH = 260, 420, 52 -- lebar, tinggi awal, tinggi header
+local ST = 22 -- tinggi status bar HP
+local L, T, TH = 260, 450, 52 + ST -- lebar, tinggi awal, tinggi header
 local LEBAR_MIN, LEBAR_MAKS, TINGGI_MIN, TINGGI_MAKS = 200, 520, 180, 640
 local lebar, tinggi = L, T
 
@@ -152,21 +153,31 @@ local root = buat("Frame", {
 	Size = UDim2.fromOffset(lebar, tinggi), Position = posPanel, BackgroundTransparency = 1,
 }, gui)
 local layar = workspace.CurrentCamera.ViewportSize
-local skala = buat("UIScale", {Scale = math.min(1, (layar.Y - 70) / (T + 8))}, root)
+local skala = buat("UIScale", {Scale = math.min(1, (layar.Y - 70) / (T + 20))}, root)
 local skalaAsli = skala.Scale
 local ukuran = skalaAsli * ((type(ukSimpan) == "table" and math.clamp(tonumber(ukSimpan.f) or 1, 0.85, 1.4)) or 1)
 
-for i = 6, 1, -1 do -- ketebalan 3D
-	sudut(buat("Frame", {
-		Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(i, i),
-		BackgroundColor3 = C.tepi, BackgroundTransparency = (i - 1) * 0.12,
-	}, root), 12)
+-- ===== BODI HP: tombol samping + bezel (Tetap = tidak ikut transparansi) =====
+for _, t in ipairs({{0, -11, 0.16, 0.06}, {0, -11, 0.25, 0.1}, {0, -11, 0.37, 0.1}, {1, 7, 0.27, 0.14}}) do
+	local tb = buat("Frame", {
+		Size = UDim2.new(0, 4, t[4], 0), Position = UDim2.new(t[1], t[2], t[3], 0),
+		BackgroundColor3 = Color3.fromRGB(70, 74, 84), ZIndex = 0,
+	}, root)
+	tb:SetAttribute("Tetap", true)
+	sudut(tb, 2)
 end
+local bezel = buat("Frame", {
+	Size = UDim2.new(1, 16, 1, 16), Position = UDim2.fromOffset(-8, -8),
+	BackgroundColor3 = Color3.fromRGB(6, 6, 8), ZIndex = 0,
+}, root)
+bezel:SetAttribute("Tetap", true)
+sudut(bezel, 38)
+buat("UIStroke", {Color = Color3.fromRGB(92, 96, 108), Thickness = 2}, bezel)
 local muka = buat("Frame", {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.latar, ClipsDescendants = true,
 }, root)
-sudut(muka, 12)
-local tepi = buat("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 1.8}, muka)
+sudut(muka, 30)
+local tepi = buat("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 1.2}, muka)
 local kilau = buat("UIGradient", {Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, C.aksen),
 	ColorSequenceKeypoint.new(0.5, C.garis),
@@ -179,33 +190,33 @@ TweenService:Create(kilau, TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.Easing
 local latarGradasi = buat("Frame", {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 0, Visible = false,
 }, muka)
-sudut(latarGradasi, 12)
+sudut(latarGradasi, 30)
 local warnaLatar = buat("UIGradient", {Rotation = 90}, latarGradasi)
 local latarGambar = buat("ImageLabel", {
 	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
 	ScaleType = Enum.ScaleType.Crop, ImageColor3 = Color3.fromRGB(170, 170, 170), Visible = false,
 }, muka)
-sudut(latarGambar, 12)
+sudut(latarGambar, 30)
 
 -- ===== HEADER: judul, pengaturan, minimize, close =====
 local header = buat("Frame", {
 	Size = UDim2.new(1, 0, 0, TH), BackgroundTransparency = 1, Active = true,
 }, muka)
 local batang = buat("Frame", {
-	Size = UDim2.fromOffset(4, 26), Position = UDim2.fromOffset(12, 13), BackgroundColor3 = C.aksen,
+	Size = UDim2.fromOffset(4, 26), Position = UDim2.fromOffset(12, 13 + ST), BackgroundColor3 = C.aksen,
 }, header)
 sudut(batang, 2)
 batang:SetAttribute("Tetap", true)
-local judulLb = label(header, JUDUL, UDim2.new(1, -130, 0, 18), UDim2.fromOffset(24, 9), C.teks, 17, FONT_JUDUL)
-local subLb = label(header, SUBJUDUL, UDim2.new(1, -130, 0, 14), UDim2.fromOffset(24, 29), C.redup, 11)
+local judulLb = label(header, JUDUL, UDim2.new(1, -130, 0, 18), UDim2.fromOffset(24, 9 + ST), C.teks, 17, FONT_JUDUL)
+local subLb = label(header, SUBJUDUL, UDim2.new(1, -130, 0, 14), UDim2.fromOffset(24, 29 + ST), C.redup, 11)
 
 local function tombolHeader(teks, x, warnaHover)
 	local b = buat("TextButton", {
-		Text = teks, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, x, 0, 12),
+		Text = teks, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, x, 0, 12 + ST),
 		BackgroundColor3 = C.kartu, TextColor3 = C.teks, TextSize = 16,
 		Font = FONT_JUDUL, AutoButtonColor = false,
 	}, header)
-	sudut(b, 7)
+	sudut(b, 14)
 	b.MouseEnter:Connect(function() tween(b, {BackgroundColor3 = warnaHover}) end)
 	b.MouseLeave:Connect(function() tween(b, {BackgroundColor3 = b:GetAttribute("Aktif") and C.aksen or C.kartu}) end)
 	return b
@@ -227,6 +238,33 @@ for i, knop in ipairs({0.65, 0.3, 0.8}) do
 	kn:SetAttribute("Tetap", true)
 	sudut(kn, 3)
 end
+
+-- ===== STATUS BAR: jam, dynamic island, sinyal, baterai =====
+local function hias(induk, ukur, pos, warna, r)
+	local f = buat("Frame", {Size = ukur, Position = pos, BackgroundColor3 = warna}, induk)
+	f:SetAttribute("Tetap", true)
+	sudut(f, r)
+	return f
+end
+local jam = label(header, os.date("%H:%M"), UDim2.fromOffset(40, 16), UDim2.fromOffset(20, 5), C.teks, 11, FONT_JUDUL)
+local pulau = hias(header, UDim2.fromOffset(68, 17), UDim2.new(0.5, -34, 0, 5), Color3.new(0, 0, 0), 9)
+hias(pulau, UDim2.fromOffset(7, 7), UDim2.new(1, -15, 0.5, -3), Color3.fromRGB(22, 32, 58), 4)
+for i = 1, 4 do -- sinyal
+	hias(header, UDim2.fromOffset(3, 2 + i * 2), UDim2.new(1, -65 + i * 5, 0, 16 - i * 2), C.teks, 1)
+end
+local baterai = hias(header, UDim2.fromOffset(19, 10), UDim2.new(1, -38, 0, 8), C.redup, 3)
+hias(baterai, UDim2.fromOffset(13, 6), UDim2.fromOffset(2, 2), C.teks, 1)
+hias(header, UDim2.fromOffset(2, 4), UDim2.new(1, -18, 0, 11), C.redup, 1)
+task.spawn(function()
+	while not sudahBersih do
+		jam.Text = os.date("%H:%M")
+		task.wait(5)
+	end
+end)
+
+-- Garis home di bawah layar
+local garisHome = hias(muka, UDim2.fromOffset(90, 4), UDim2.new(0.5, -45, 1, -8), C.teks, 2)
+garisHome.ZIndex = 5
 
 local badan = buat("Frame", {
 	Size = UDim2.new(1, 0, 1, -TH), Position = UDim2.fromOffset(0, TH),
@@ -269,7 +307,7 @@ local function panggil(fn, ...)
 end
 
 -- ===== FOOTER OPSIONAL (opsi.profil / opsi.fps) =====
-local yBawah, status = 10, nil
+local yBawah, status = 16, nil
 if opsi.profil then
 	local pemain = Players.LocalPlayer
 	local kartuProfil = buat("Frame", {
@@ -362,7 +400,7 @@ local function buatTab(nama)
 		AutoButtonColor = false, LayoutOrder = #tabs + 1, TextScaled = true,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, barTab)
-	sudut(tombol, 7)
+	sudut(tombol, 15)
 	buat("UITextSizeConstraint", {MaxTextSize = 13, MinTextSize = 8}, tombol)
 	buat("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, tombol)
 	local t = {nama = nama, tombol = tombol, hal = buatHal(nama), bobot = math.max(utf8.len(nama) or 8, 8)}
@@ -389,12 +427,12 @@ local function baris(hal, teks)
 	local wadah = buat("Frame", {Size = UDim2.new(1, -8, 0, 43), BackgroundTransparency = 1, LayoutOrder = urutan}, hal)
 	sudut(buat("Frame", {
 		Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromOffset(0, 3), BackgroundColor3 = C.tepi,
-	}, wadah), 8)
+	}, wadah), 14)
 	local b = buat("TextButton", {
 		Text = "", Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = C.kartu,
 		AutoButtonColor = false, ClipsDescendants = true,
 	}, wadah)
-	sudut(b, 8)
+	sudut(b, 14)
 	b.InputBegan:Connect(function(i)
 		if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
 		local x = (i.Position.X - b.AbsolutePosition.X) / skala.Scale
@@ -606,6 +644,12 @@ function E.Kotak(hal, teks, aksi, awal, petunjuk)
 		simpan(kunci, tb.Text)
 	end
 	function obj:Ambil() return tb.Text end
+	-- fn(teks) dipanggil setiap kali isi kotak berubah
+	function obj:SaatKetik(fn)
+		tb:GetPropertyChangedSignal("Text"):Connect(function()
+			panggil(fn, tb.Text)
+		end)
+	end
 	return obj
 end
 
@@ -1294,7 +1338,7 @@ btnTutup.Activated:Connect(tutupPanel)
 -- ===== PEGANGAN UKURAN (pojok kanan bawah) =====
 -- Lebar dan tinggi bebas. Teks baru ikut membesar kalau panel dilebarkan DAN ditinggikan.
 pegang = buat("TextButton", {
-	Text = "◢", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -34, 1, -34),
+	Text = "◢", Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -42, 1, -42),
 	BackgroundTransparency = 1, TextColor3 = C.aksen, TextSize = 16, Font = FONT_JUDUL,
 	TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Bottom,
 	ZIndex = 10, AutoButtonColor = false,
@@ -1359,7 +1403,7 @@ local bulat = buat("TextButton", {
 	Text = "≡", Size = UDim2.fromOffset(44, 44), Position = posAwalBulat,
 	BackgroundColor3 = C.latar, TextColor3 = C.teks, TextSize = 24, Font = FONT_JUDUL, AutoButtonColor = false,
 }, gui)
-sudut(bulat, 22)
+sudut(bulat, 13)
 local cincin = buat("UIStroke", {Color = C.aksen, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, bulat)
 TweenService:Create(cincin, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 	{Transparency = 0.7}):Play()
