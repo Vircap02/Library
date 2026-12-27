@@ -437,7 +437,7 @@ local function baris(hal, teks)
 		AutoButtonColor = false, ClipsDescendants = true,
 	}, wadah)
 	sudut(b, 12)
-	buat("UIStroke", {Color = Color3.new(1, 1, 1), Transparency = 0.9, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
+	buat("UIStroke", {Color = Color3.new(1, 1, 1), Transparency = 0.9, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b):SetAttribute("Baris", true)
 	b.InputBegan:Connect(function(i)
 		if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
 		local x = (i.Position.X - b.AbsolutePosition.X) / skala.Scale
@@ -511,11 +511,13 @@ function E.Saklar(hal, teks, aksi, awal)
 		BackgroundColor3 = nyala and C.aksen or C.garis,
 	}, b)
 	rel:SetAttribute("Tetap", true)
+	rel:SetAttribute("Ikut", true)
 	sudut(rel, 10)
 	local knop = buat("Frame", {
 		Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(nyala and 19 or 3, 3), BackgroundColor3 = C.teks,
 	}, rel)
 	knop:SetAttribute("Tetap", true)
+	knop:SetAttribute("Ikut", true)
 	sudut(knop, 7)
 	local function visual()
 		tween(rel, {BackgroundColor3 = nyala and C.aksen or C.garis})
@@ -573,9 +575,11 @@ function E.Slider(hal, teks, min, maks, awal, aksi, satuan, langkah)
 		Size = UDim2.new(1, -24, 0, 6), Position = UDim2.fromOffset(12, 28), BackgroundColor3 = C.garis,
 	}, b)
 	jalur:SetAttribute("Tetap", true)
+	jalur:SetAttribute("Ikut", true)
 	sudut(jalur, 3)
 	local isi = buat("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.aksen}, jalur)
 	isi:SetAttribute("Tetap", true)
+	isi:SetAttribute("Ikut", true)
 	sudut(isi, 3)
 	local function tampil()
 		judul.Text = teks .. ": " .. tostring(nilai) .. satuan
@@ -840,6 +844,7 @@ function E.Warna(hal, teks, aksi, awal)
 		Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -52, 0, 9), BackgroundColor3 = Color3.fromHSV(h, s, v),
 	}, b)
 	swatch:SetAttribute("Tetap", true)
+	swatch:SetAttribute("Ikut", true)
 	sudut(swatch, 6)
 	local panel = buat("Frame", {
 		Size = UDim2.new(1, 0, 0, 96), Position = UDim2.fromOffset(0, 48), BackgroundTransparency = 1, Visible = false,
@@ -1163,9 +1168,11 @@ function E.Progress(hal, teks, nilai)
 		Size = UDim2.new(1, -20, 0, 8), Position = UDim2.fromOffset(10, 29), BackgroundColor3 = C.garis,
 	}, f)
 	jalur:SetAttribute("Tetap", true)
+	jalur:SetAttribute("Ikut", true)
 	sudut(jalur, 4)
 	local isi = buat("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.aksen}, jalur)
 	isi:SetAttribute("Tetap", true)
+	isi:SetAttribute("Ikut", true)
 	sudut(isi, 4)
 	local v = 0
 	local obj = hiasi({}, f, jd)
@@ -1260,6 +1267,7 @@ function E.Grid(hal, kolom)
 			BackgroundColor3 = nyala and C.aksen or C.garis,
 		}, b)
 		penanda:SetAttribute("Tetap", true)
+		penanda:SetAttribute("Ikut", true)
 		sudut(penanda, 2)
 		if nyala then
 			task.spawn(panggil, aksi, true)
@@ -1488,8 +1496,8 @@ end
 local rgb = Color3.fromRGB
 -- Tema bergaya wallpaper HP. Bentuk: {x, y, lebar, tinggi (0 = sama dengan lebar), warna, transparansi, sudut, putar}
 local TEMA = {
-	{nama = "Polos", aksen = rgb(76, 141, 255)},
-	{nama = "Aurora", aksen = rgb(32, 190, 140), warna = {rgb(8, 20, 40), rgb(14, 72, 86), rgb(30, 24, 78)},
+	{nama = "Polos", font = Enum.Font.GothamMedium, lengkung = 1, kartu = Color3.fromRGB(34, 37, 45), berbingkai = false, aksen = rgb(76, 141, 255)},
+	{nama = "Aurora", font = Enum.Font.Nunito, lengkung = 1.5, kartu = Color3.fromRGB(20, 48, 54), berbingkai = false, aksen = rgb(32, 190, 140), warna = {rgb(8, 20, 40), rgb(14, 72, 86), rgb(30, 24, 78)},
 		bentuk = {
 			{0.3, 0.3, 1.5, 0.11, rgb(52, 230, 165), 0.55, 0.5, -24},
 			{0.62, 0.42, 1.5, 0.08, rgb(70, 200, 255), 0.6, 0.5, -24},
@@ -1498,27 +1506,27 @@ local TEMA = {
 			{0.8, 0.18, 0.02, 0, rgb(255, 255, 255), 0.3, 0.5, 0},
 			{0.55, 0.08, 0.012, 0, rgb(255, 255, 255), 0.3, 0.5, 0},
 	}},
-	{nama = "Senja", aksen = rgb(244, 114, 66), warna = {rgb(58, 28, 98), rgb(190, 62, 112), rgb(250, 150, 70)},
+	{nama = "Senja", font = Enum.Font.Merriweather, lengkung = 1.3, kartu = Color3.fromRGB(66, 32, 62), berbingkai = false, aksen = rgb(244, 114, 66), warna = {rgb(58, 28, 98), rgb(190, 62, 112), rgb(250, 150, 70)},
 		bentuk = {
 			{0.5, 0.56, 0.52, 0, rgb(255, 214, 130), 0.05, 0.5, 0},
 			{0.12, 1.12, 1.5, 0, rgb(96, 34, 86), 0, 0.5, 0},
 			{0.82, 1.22, 1.7, 0, rgb(48, 18, 58), 0, 0.5, 0},
 	}},
-	{nama = "Lautan", aksen = rgb(30, 160, 220), warna = {rgb(10, 28, 64), rgb(16, 88, 150), rgb(22, 150, 180)},
+	{nama = "Lautan", font = Enum.Font.BuilderSans, lengkung = 1.7, kartu = Color3.fromRGB(16, 50, 82), berbingkai = false, aksen = rgb(30, 160, 220), warna = {rgb(10, 28, 64), rgb(16, 88, 150), rgb(22, 150, 180)},
 		bentuk = {
 			{0.5, 1, 1.9, 0.36, rgb(40, 170, 200), 0.35, 0.5, -7},
 			{0.4, 1.02, 1.9, 0.28, rgb(20, 110, 170), 0.15, 0.5, 6},
 			{0.6, 1.06, 1.9, 0.24, rgb(8, 50, 104), 0, 0.5, -4},
 			{0.86, 0.11, 0.15, 0, rgb(220, 240, 255), 0.15, 0.5, 0},
 	}},
-	{nama = "Gunung", aksen = rgb(90, 140, 235), warna = {rgb(24, 36, 70), rgb(76, 104, 160), rgb(190, 150, 170)},
+	{nama = "Gunung", font = Enum.Font.TitilliumWeb, lengkung = 0.7, kartu = Color3.fromRGB(36, 48, 78), berbingkai = false, aksen = rgb(90, 140, 235), warna = {rgb(24, 36, 70), rgb(76, 104, 160), rgb(190, 150, 170)},
 		bentuk = {
 			{0.86, 0.12, 0.13, 0, rgb(255, 236, 210), 0.05, 0.5, 0},
 			{0.18, 0.86, 0.78, 0, rgb(72, 88, 132), 0, 0.06, 45},
 			{0.8, 0.92, 0.95, 0, rgb(46, 58, 98), 0, 0.06, 45},
 			{0.42, 1.04, 0.9, 0, rgb(24, 32, 62), 0, 0.06, 45},
 	}},
-	{nama = "Sakura", aksen = rgb(232, 96, 150), warna = {rgb(74, 34, 70), rgb(160, 72, 118), rgb(236, 150, 170)},
+	{nama = "Sakura", font = Enum.Font.FredokaOne, lengkung = 1.8, kartu = Color3.fromRGB(92, 44, 76), berbingkai = true, aksen = rgb(232, 96, 150), warna = {rgb(74, 34, 70), rgb(160, 72, 118), rgb(236, 150, 170)},
 		bentuk = {
 			{0.86, 0.14, 0.55, 0, rgb(255, 190, 210), 0.65, 0.5, 0},
 			{0.1, 0.34, 0.2, 0, rgb(255, 205, 220), 0.45, 0.5, 0},
@@ -1527,20 +1535,20 @@ local TEMA = {
 			{0.62, 0.8, 0.13, 0.07, rgb(255, 215, 228), 0.25, 0.5, 60},
 			{0.1, 0.95, 0.7, 0, rgb(255, 170, 196), 0.55, 0.5, 0},
 	}},
-	{nama = "Neon", aksen = rgb(208, 70, 214), warna = {rgb(14, 8, 34), rgb(34, 12, 66), rgb(10, 30, 64)},
+	{nama = "Neon", font = Enum.Font.Jura, lengkung = 0.5, kartu = Color3.fromRGB(28, 16, 54), berbingkai = true, aksen = rgb(208, 70, 214), warna = {rgb(14, 8, 34), rgb(34, 12, 66), rgb(10, 30, 64)},
 		bentuk = {
 			{0.12, 0.3, 0.8, 0, rgb(236, 72, 153), 0.7, 0.5, 0},
 			{0.9, 0.62, 0.95, 0, rgb(6, 182, 212), 0.72, 0.5, 0},
 			{0.4, 0.92, 0.75, 0, rgb(139, 92, 246), 0.62, 0.5, 0},
 	}},
-	{nama = "Lava", aksen = rgb(232, 92, 36), warna = {rgb(26, 6, 10), rgb(100, 14, 16), rgb(190, 58, 14)},
+	{nama = "Lava", font = Enum.Font.Oswald, lengkung = 0.35, kartu = Color3.fromRGB(58, 18, 16), berbingkai = true, aksen = rgb(232, 92, 36), warna = {rgb(26, 6, 10), rgb(100, 14, 16), rgb(190, 58, 14)},
 		bentuk = {
 			{0.22, 0.72, 0.34, 0.46, rgb(255, 140, 30), 0.5, 0.5, 20},
 			{0.8, 0.46, 0.24, 0.32, rgb(255, 100, 20), 0.6, 0.5, -25},
 			{0.62, 0.94, 0.6, 0.38, rgb(255, 184, 40), 0.4, 0.5, 8},
 			{0.4, 0.2, 0.16, 0.2, rgb(230, 50, 30), 0.55, 0.5, 0},
 	}},
-	{nama = "Galaksi", aksen = rgb(139, 92, 246), warna = {rgb(6, 6, 24), rgb(34, 18, 74), rgb(96, 30, 100)},
+	{nama = "Galaksi", font = Enum.Font.Sarpanch, lengkung = 1.2, kartu = Color3.fromRGB(38, 24, 70), berbingkai = false, aksen = rgb(139, 92, 246), warna = {rgb(6, 6, 24), rgb(34, 18, 74), rgb(96, 30, 100)},
 		bentuk = {
 			{0.7, 0.4, 0.34, 0, rgb(170, 110, 240), 0.1, 0.5, 0},
 			{0.7, 0.4, 0.62, 0.035, rgb(240, 180, 255), 0.25, 0.5, -22},
@@ -1552,7 +1560,7 @@ local TEMA = {
 			{0.88, 0.74, 0.01, 0, rgb(255, 255, 255), 0.2, 0.5, 0},
 			{0.55, 0.66, 0.008, 0, rgb(255, 255, 255), 0.2, 0.5, 0},
 	}},
-	{nama = "Hitam Putih", aksen = rgb(120, 122, 132), warna = {rgb(8, 8, 10), rgb(48, 48, 54), rgb(130, 130, 138)},
+	{nama = "Hitam Putih", font = Enum.Font.Roboto, lengkung = 0.15, kartu = Color3.fromRGB(30, 30, 34), berbingkai = true, aksen = rgb(120, 122, 132), warna = {rgb(8, 8, 10), rgb(48, 48, 54), rgb(130, 130, 138)},
 		bentuk = {
 			{0.92, 0.2, 0.9, 0, rgb(255, 255, 255), 0.9, 0.5, 0},
 			{0.08, 0.72, 1.1, 0, rgb(255, 255, 255), 0.92, 0.5, 0},
@@ -1563,7 +1571,7 @@ local TEMA = {
 -- Tema tambahan pakai gambar sendiri:
 -- Library.new({temaTambahan = {{nama = "Fotoku", gambar = 123456, aksen = Color3.fromRGB(255, 120, 0)}}})
 for _, t in ipairs(opsi.temaTambahan or {}) do
-	table.insert(TEMA, {nama = t.nama or "Kustom", aksen = t.aksen or C.aksen, gambar = tonumber(t.gambar)})
+	table.insert(TEMA, {nama = t.nama or "Kustom", font = t.font or FONT_ISI, lengkung = t.lengkung or 1, kartu = t.kartu or C.kartu, aksen = t.aksen or C.aksen, gambar = tonumber(t.gambar)})
 end
 
 local function cariTema(nama)
@@ -1613,10 +1621,10 @@ local function lukis(induk, tema)
 end
 
 -- Ganti warna aksen pada semua elemen yang sudah terlanjur dibuat
-local function terapkanAksen(baru)
-	local lamaAksen = C.aksen
+local function gantiWarna(kunci, baru)
+	local lamaAksen = C[kunci]
 	if lamaAksen == baru then return end
-	C.aksen = baru
+	C[kunci] = baru
 	for _, o in ipairs(gui:GetDescendants()) do
 		if not o:GetAttribute("Pratinjau") then
 			if o:IsA("GuiObject") then
@@ -1629,15 +1637,51 @@ local function terapkanAksen(baru)
 		end
 	end
 	kilau.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, baru),
+		ColorSequenceKeypoint.new(0, C.aksen),
 		ColorSequenceKeypoint.new(0.5, C.garis),
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 100, 255)),
 	})
 end
 
+-- ===== GAYA TEMA: font, bentuk tombol, garis tepi =====
+local keluargaTahoma -- diisi kalau tahoma.ttf tersedia (dipakai di tema Polos)
+local beratAsli = setmetatable({}, {__mode = "k"})
+local sudutAsli = setmetatable({}, {__mode = "k"})
+
+local function gayakan(o)
+	local tema = TEMA[temaIdx]
+	if o:GetAttribute("Pratinjau") then return end
+	if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+		pcall(function()
+			beratAsli[o] = beratAsli[o] or o.FontFace.Weight
+			local keluarga = (temaIdx == 1 and keluargaTahoma) or Font.fromEnum(tema.font).Family
+			o.FontFace = Font.new(keluarga, beratAsli[o])
+		end)
+	elseif o:IsA("UICorner") then
+		local induk = o.Parent
+		if not induk or induk:GetAttribute("Pratinjau") or induk:IsA("ImageLabel") then return end
+		local ikut = induk:GetAttribute("Ikut")
+		if induk:GetAttribute("Tetap") and not ikut then return end
+		sudutAsli[o] = sudutAsli[o] or o.CornerRadius.Offset
+		local r = sudutAsli[o]
+		if r < 2 or r > 21 then return end -- bingkai HP dan layar tidak ikut berubah
+		local k = ikut and math.min(tema.lengkung, 1) or tema.lengkung
+		o.CornerRadius = UDim.new(0, math.floor(r * k + 0.5))
+	elseif o:IsA("UIStroke") and o:GetAttribute("Baris") then
+		o.Color = tema.berbingkai and C.aksen or Color3.new(1, 1, 1)
+		o.Transparency = tema.berbingkai and 0.35 or 0.9
+	end
+end
+-- elemen yang dibuat belakangan (notifikasi, dialog, isi dropdown) ikut bergaya
+gui.DescendantAdded:Connect(function(o)
+	task.defer(gayakan, o)
+end)
+
 local function terapkanLatar()
 	local tema = TEMA[temaIdx]
-	terapkanAksen(tema.aksen)
+	gantiWarna("aksen", tema.aksen)
+	gantiWarna("kartu", tema.kartu)
+	for _, o in ipairs(gui:GetDescendants()) do gayakan(o) end
 	latarTema:ClearAllChildren()
 	sudut(latarTema, 30)
 	lukis(latarTema, tema)
@@ -1712,9 +1756,11 @@ do
 		local jamMini = label(hp, os.date("%H:%M"), UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 14), C.teks, 15, FONT_JUDUL)
 		jamMini.TextXAlignment, jamMini.ZIndex = Enum.TextXAlignment.Center, 30
 		jamMini:SetAttribute("Tetap", true)
-		mini(hp, {Size = UDim2.new(1, -16, 0, 14), Position = UDim2.fromOffset(8, 40), BackgroundColor3 = C.teks, BackgroundTransparency = 0.75, ZIndex = 30}, 5)
+		jamMini:SetAttribute("Pratinjau", true)
+		jamMini.Font = tema.font
+		mini(hp, {Size = UDim2.new(1, -16, 0, 14), Position = UDim2.fromOffset(8, 40), BackgroundColor3 = tema.kartu, BackgroundTransparency = 0.15, ZIndex = 30}, math.floor(5 * tema.lengkung + 0.5))
 		for k = 0, 3 do
-			mini(hp, {Size = UDim2.fromOffset(9, 9), Position = UDim2.new(0.5, -23 + k * 12, 1, -15), BackgroundColor3 = k == 0 and tema.aksen or C.teks, ZIndex = 30}, 3)
+			mini(hp, {Size = UDim2.fromOffset(9, 9), Position = UDim2.new(0.5, -23 + k * 12, 1, -15), BackgroundColor3 = k == 0 and tema.aksen or C.teks, ZIndex = 30}, math.floor(3 * tema.lengkung + 0.5))
 		end
 		-- bingkai terpisah: stroke di luar CanvasGroup agar tidak terpotong
 		local bingkai = mini(sel, {Size = hp.Size, Position = hp.Position, BackgroundTransparency = 1, ZIndex = 2}, 12)
@@ -1820,13 +1866,8 @@ local adaTahoma, keluarga = pcall(function()
 	return ambilAset("tahoma_font.json")
 end)
 if adaTahoma then
-	local function pakaiTahoma(o)
-		if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-			pcall(function() o.FontFace = Font.new(keluarga, o.FontFace.Weight) end)
-		end
-	end
-	for _, o in ipairs(gui:GetDescendants()) do pakaiTahoma(o) end
-	gui.DescendantAdded:Connect(pakaiTahoma)
+	keluargaTahoma = keluarga
+	for _, o in ipairs(gui:GetDescendants()) do gayakan(o) end
 end
 
 -- ===== DIALOG KONFIRMASI =====
