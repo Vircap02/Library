@@ -187,11 +187,12 @@ TweenService:Create(kilau, TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.Easing
 	{Rotation = 360}):Play()
 
 -- Lapisan latar tema (gradasi / gambar), di bawah semua isi
-local latarGradasi = buat("Frame", {
-	Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 0, Visible = false,
+-- CanvasGroup: bentuk wallpaper ikut terpotong mengikuti sudut bulat layar
+local latarTema = buat("CanvasGroup", {
+	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0, Visible = false,
 }, muka)
-sudut(latarGradasi, 30)
-local warnaLatar = buat("UIGradient", {Rotation = 90}, latarGradasi)
+latarTema:SetAttribute("Tetap", true)
+sudut(latarTema, 30)
 local latarGambar = buat("ImageLabel", {
 	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
 	ScaleType = Enum.ScaleType.Crop, ImageColor3 = Color3.fromRGB(170, 170, 170), Visible = false,
@@ -1459,7 +1460,8 @@ local adalahKartu = setmetatable({}, {__mode = "k"})
 local pudar = 0
 local function terapkanTampilan()
 	latarGambar.ImageTransparency = pudar
-	local adaLatar = latarGambar.Visible or latarGradasi.Visible
+	latarTema.GroupTransparency = pudar
+	local adaLatar = latarGambar.Visible or latarTema.Visible
 	for _, o in ipairs(root:GetDescendants()) do
 		if o:IsA("GuiObject") and not o:GetAttribute("Tetap") then
 			if nilaiAsli[o] == nil then
@@ -1484,34 +1486,174 @@ local function jadwalTerapkan() -- elemen yang dibuat belakangan ikut menerima t
 end
 
 local rgb = Color3.fromRGB
+-- Tema bergaya wallpaper HP. Bentuk: {x, y, lebar, tinggi (0 = sama dengan lebar), warna, transparansi, sudut, putar}
 local TEMA = {
-	{nama = "Polos"},
-	{nama = "Hitam Putih", Color3.new(0, 0, 0), rgb(110, 110, 118), Color3.new(1, 1, 1)},
-	{nama = "Aurora", rgb(16, 185, 129), rgb(37, 99, 235), rgb(124, 58, 237)},
-	{nama = "Senja", rgb(249, 115, 22), rgb(219, 39, 119), rgb(91, 33, 182)},
-	{nama = "Lautan", rgb(34, 211, 238), rgb(29, 78, 216), rgb(15, 23, 72)},
-	{nama = "Neon", rgb(236, 72, 153), rgb(139, 92, 246), rgb(6, 182, 212)},
-	{nama = "Lava", rgb(250, 176, 20), rgb(220, 38, 38), rgb(60, 7, 10)},
-	{nama = "Galaksi", rgb(12, 10, 40), rgb(109, 40, 217), rgb(219, 39, 119)},
+	{nama = "Polos", aksen = rgb(76, 141, 255)},
+	{nama = "Aurora", aksen = rgb(32, 190, 140), warna = {rgb(8, 20, 40), rgb(14, 72, 86), rgb(30, 24, 78)},
+		bentuk = {
+			{0.3, 0.3, 1.5, 0.11, rgb(52, 230, 165), 0.55, 0.5, -24},
+			{0.62, 0.42, 1.5, 0.08, rgb(70, 200, 255), 0.6, 0.5, -24},
+			{0.45, 0.54, 1.5, 0.06, rgb(160, 110, 255), 0.6, 0.5, -24},
+			{0.14, 0.13, 0.015, 0, rgb(255, 255, 255), 0.2, 0.5, 0},
+			{0.8, 0.18, 0.02, 0, rgb(255, 255, 255), 0.3, 0.5, 0},
+			{0.55, 0.08, 0.012, 0, rgb(255, 255, 255), 0.3, 0.5, 0},
+	}},
+	{nama = "Senja", aksen = rgb(244, 114, 66), warna = {rgb(58, 28, 98), rgb(190, 62, 112), rgb(250, 150, 70)},
+		bentuk = {
+			{0.5, 0.56, 0.52, 0, rgb(255, 214, 130), 0.05, 0.5, 0},
+			{0.12, 1.12, 1.5, 0, rgb(96, 34, 86), 0, 0.5, 0},
+			{0.82, 1.22, 1.7, 0, rgb(48, 18, 58), 0, 0.5, 0},
+	}},
+	{nama = "Lautan", aksen = rgb(30, 160, 220), warna = {rgb(10, 28, 64), rgb(16, 88, 150), rgb(22, 150, 180)},
+		bentuk = {
+			{0.5, 1, 1.9, 0.36, rgb(40, 170, 200), 0.35, 0.5, -7},
+			{0.4, 1.02, 1.9, 0.28, rgb(20, 110, 170), 0.15, 0.5, 6},
+			{0.6, 1.06, 1.9, 0.24, rgb(8, 50, 104), 0, 0.5, -4},
+			{0.86, 0.11, 0.15, 0, rgb(220, 240, 255), 0.15, 0.5, 0},
+	}},
+	{nama = "Gunung", aksen = rgb(90, 140, 235), warna = {rgb(24, 36, 70), rgb(76, 104, 160), rgb(190, 150, 170)},
+		bentuk = {
+			{0.86, 0.12, 0.13, 0, rgb(255, 236, 210), 0.05, 0.5, 0},
+			{0.18, 0.86, 0.78, 0, rgb(72, 88, 132), 0, 0.06, 45},
+			{0.8, 0.92, 0.95, 0, rgb(46, 58, 98), 0, 0.06, 45},
+			{0.42, 1.04, 0.9, 0, rgb(24, 32, 62), 0, 0.06, 45},
+	}},
+	{nama = "Sakura", aksen = rgb(232, 96, 150), warna = {rgb(74, 34, 70), rgb(160, 72, 118), rgb(236, 150, 170)},
+		bentuk = {
+			{0.86, 0.14, 0.55, 0, rgb(255, 190, 210), 0.65, 0.5, 0},
+			{0.1, 0.34, 0.2, 0, rgb(255, 205, 220), 0.45, 0.5, 0},
+			{0.74, 0.52, 0.11, 0.06, rgb(255, 215, 228), 0.15, 0.5, 35},
+			{0.28, 0.68, 0.09, 0.05, rgb(255, 215, 228), 0.2, 0.5, -30},
+			{0.62, 0.8, 0.13, 0.07, rgb(255, 215, 228), 0.25, 0.5, 60},
+			{0.1, 0.95, 0.7, 0, rgb(255, 170, 196), 0.55, 0.5, 0},
+	}},
+	{nama = "Neon", aksen = rgb(208, 70, 214), warna = {rgb(14, 8, 34), rgb(34, 12, 66), rgb(10, 30, 64)},
+		bentuk = {
+			{0.12, 0.3, 0.8, 0, rgb(236, 72, 153), 0.7, 0.5, 0},
+			{0.9, 0.62, 0.95, 0, rgb(6, 182, 212), 0.72, 0.5, 0},
+			{0.4, 0.92, 0.75, 0, rgb(139, 92, 246), 0.62, 0.5, 0},
+	}},
+	{nama = "Lava", aksen = rgb(232, 92, 36), warna = {rgb(26, 6, 10), rgb(100, 14, 16), rgb(190, 58, 14)},
+		bentuk = {
+			{0.22, 0.72, 0.34, 0.46, rgb(255, 140, 30), 0.5, 0.5, 20},
+			{0.8, 0.46, 0.24, 0.32, rgb(255, 100, 20), 0.6, 0.5, -25},
+			{0.62, 0.94, 0.6, 0.38, rgb(255, 184, 40), 0.4, 0.5, 8},
+			{0.4, 0.2, 0.16, 0.2, rgb(230, 50, 30), 0.55, 0.5, 0},
+	}},
+	{nama = "Galaksi", aksen = rgb(139, 92, 246), warna = {rgb(6, 6, 24), rgb(34, 18, 74), rgb(96, 30, 100)},
+		bentuk = {
+			{0.7, 0.4, 0.34, 0, rgb(170, 110, 240), 0.1, 0.5, 0},
+			{0.7, 0.4, 0.62, 0.035, rgb(240, 180, 255), 0.25, 0.5, -22},
+			{0.16, 0.18, 0.015, 0, rgb(255, 255, 255), 0, 0.5, 0},
+			{0.4, 0.1, 0.01, 0, rgb(255, 255, 255), 0.2, 0.5, 0},
+			{0.86, 0.16, 0.018, 0, rgb(255, 255, 255), 0.1, 0.5, 0},
+			{0.2, 0.56, 0.012, 0, rgb(255, 255, 255), 0.2, 0.5, 0},
+			{0.34, 0.8, 0.018, 0, rgb(255, 255, 255), 0.15, 0.5, 0},
+			{0.88, 0.74, 0.01, 0, rgb(255, 255, 255), 0.2, 0.5, 0},
+			{0.55, 0.66, 0.008, 0, rgb(255, 255, 255), 0.2, 0.5, 0},
+	}},
+	{nama = "Hitam Putih", aksen = rgb(120, 122, 132), warna = {rgb(8, 8, 10), rgb(48, 48, 54), rgb(130, 130, 138)},
+		bentuk = {
+			{0.92, 0.2, 0.9, 0, rgb(255, 255, 255), 0.9, 0.5, 0},
+			{0.08, 0.72, 1.1, 0, rgb(255, 255, 255), 0.92, 0.5, 0},
+			{0.62, 0.9, 0.55, 0, rgb(0, 0, 0), 0.55, 0.5, 0},
+	}},
 }
-local temaIdx = math.clamp(math.floor(tonumber(ambil("_sys/tema", 1)) or 1), 1, #TEMA)
+
+-- Tema tambahan pakai gambar sendiri:
+-- Library.new({temaTambahan = {{nama = "Fotoku", gambar = 123456, aksen = Color3.fromRGB(255, 120, 0)}}})
+for _, t in ipairs(opsi.temaTambahan or {}) do
+	table.insert(TEMA, {nama = t.nama or "Kustom", aksen = t.aksen or C.aksen, gambar = tonumber(t.gambar)})
+end
+
+local function cariTema(nama)
+	for i, t in ipairs(TEMA) do
+		if t.nama:lower() == tostring(nama):lower() then return i end
+	end
+end
+local temaIdx = cariTema(ambil("_sys/tema", "Polos")) or 1
 local gambarAktif = false
+local penandaTema = {} -- bingkai pilihan di galeri tema
+
+local gambarDariId -- diisi di bawah
+
+-- Menggambar wallpaper satu tema ke dalam induk (dipakai layar utama dan pratinjau)
+local function lukis(induk, tema)
+	local function tetap(o)
+		o:SetAttribute("Tetap", true)
+		return o
+	end
+	if tema.warna then
+		local dasar = tetap(buat("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1)}, induk))
+		buat("UIGradient", {Rotation = 90, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, tema.warna[1]),
+			ColorSequenceKeypoint.new(0.5, tema.warna[2]),
+			ColorSequenceKeypoint.new(1, tema.warna[3]),
+		})}, dasar)
+	end
+	for i, p in ipairs(tema.bentuk or {}) do
+		local bulatan = p[4] == 0
+		local f = tetap(buat("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(p[1], p[2]),
+			Size = UDim2.fromScale(p[3], bulatan and p[3] or p[4]),
+			SizeConstraint = bulatan and Enum.SizeConstraint.RelativeXX or Enum.SizeConstraint.RelativeXY,
+			BackgroundColor3 = p[5], BackgroundTransparency = p[6], Rotation = p[8], ZIndex = 1 + i,
+		}, induk))
+		buat("UICorner", {CornerRadius = UDim.new(p[7], 0)}, f)
+	end
+	if tema.gambar then
+		local img = tetap(buat("ImageLabel", {
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.latar, ScaleType = Enum.ScaleType.Crop,
+		}, induk))
+		task.spawn(function()
+			local alamat = gambarDariId(tema.gambar)
+			if alamat then img.Image = alamat end
+		end)
+	end
+end
+
+-- Ganti warna aksen pada semua elemen yang sudah terlanjur dibuat
+local function terapkanAksen(baru)
+	local lamaAksen = C.aksen
+	if lamaAksen == baru then return end
+	C.aksen = baru
+	for _, o in ipairs(gui:GetDescendants()) do
+		if not o:GetAttribute("Pratinjau") then
+			if o:IsA("GuiObject") then
+				if o.BackgroundColor3 == lamaAksen then o.BackgroundColor3 = baru end
+				if (o:IsA("TextLabel") or o:IsA("TextButton")) and o.TextColor3 == lamaAksen then o.TextColor3 = baru end
+				if o:IsA("ScrollingFrame") and o.ScrollBarImageColor3 == lamaAksen then o.ScrollBarImageColor3 = baru end
+			elseif o:IsA("UIStroke") and o.Color == lamaAksen then
+				o.Color = baru
+			end
+		end
+	end
+	kilau.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, baru),
+		ColorSequenceKeypoint.new(0.5, C.garis),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 100, 255)),
+	})
+end
+
 local function terapkanLatar()
 	local tema = TEMA[temaIdx]
+	terapkanAksen(tema.aksen)
+	latarTema:ClearAllChildren()
+	sudut(latarTema, 30)
+	lukis(latarTema, tema)
 	latarGambar.Visible = gambarAktif
-	latarGradasi.Visible = (not gambarAktif) and tema[1] ~= nil
-	if tema[1] then
-		warnaLatar.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, tema[1]),
-			ColorSequenceKeypoint.new(0.5, tema[2]),
-			ColorSequenceKeypoint.new(1, tema[3]),
-		})
+	latarTema.Visible = (not gambarAktif) and (tema.warna ~= nil or tema.gambar ~= nil)
+	for i, p in ipairs(penandaTema) do
+		local dipilih = i == temaIdx and not gambarAktif
+		p.garis.Color = dipilih and Color3.new(1, 1, 1) or C.garis
+		p.garis.Thickness = dipilih and 2.5 or 1
+		p.centang.Visible = dipilih
 	end
 	terapkanTampilan()
 end
 
 -- ID decal dan ID gambar berbeda: kalau decal, ambil tekstur aslinya
-local function gambarDariId(id)
+function gambarDariId(id)
 	local alamat = ("rbxassetid://%.0f"):format(id)
 	local ok, objek = pcall(function() return game:GetObjects(alamat) end)
 	if ok and objek[1] and objek[1]:IsA("Decal") then alamat = objek[1].Texture end
@@ -1526,13 +1668,76 @@ end
 
 -- ===== HALAMAN PENGATURAN (tombol di header) =====
 E.Bagian(halSet, "Tampilan")
-E.Tombol(halSet, "Ganti tema warna", function()
-	temaIdx = temaIdx % #TEMA + 1
-	simpan("_sys/tema", temaIdx)
+-- Galeri tema: tiap pilihan berupa HP mini dengan wallpaper-nya
+local kotakGambar
+local function pilihTema(i)
+	temaIdx = i
+	simpan("_sys/tema", TEMA[i].nama)
+	gambarAktif = false
+	if kotakGambar then kotakGambar:Set("") end -- gambar manual dilepas agar tema terlihat
 	terapkanLatar()
-	notif("Tema: " .. TEMA[temaIdx].nama)
-end)
-E.Kotak(halSet, "ID gambar", function(teks)
+end
+do
+	urutan = urutan + 1
+	local galeri = buat("Frame", {
+		Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1, LayoutOrder = urutan,
+	}, halSet)
+	buat("UIGridLayout", {
+		CellSize = UDim2.new(1 / 3, -6, 0, 126), CellPadding = UDim2.fromOffset(8, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, galeri)
+	local function mini(induk, props, r)
+		local f = buat("Frame", props, induk)
+		f:SetAttribute("Tetap", true)
+		f:SetAttribute("Pratinjau", true)
+		if r then sudut(f, r) end
+		return f
+	end
+	for i, tema in ipairs(TEMA) do
+		local sel = buat("TextButton", {Text = "", BackgroundTransparency = 1, LayoutOrder = i}, galeri)
+		sel:SetAttribute("Tetap", true)
+		local hp = buat("CanvasGroup", {
+			Size = UDim2.new(1, -6, 1, -22), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = C.latar,
+		}, sel)
+		hp:SetAttribute("Tetap", true)
+		hp:SetAttribute("Pratinjau", true)
+		sudut(hp, 12)
+		lukis(hp, tema)
+		for _, o in ipairs(hp:GetDescendants()) do
+			if o:IsA("GuiObject") then o:SetAttribute("Pratinjau", true) end
+		end
+		-- dynamic island, jam, widget, dan dock mini
+		mini(hp, {Size = UDim2.fromOffset(22, 5), Position = UDim2.new(0.5, -11, 0, 4), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 30}, 3)
+		local jamMini = label(hp, os.date("%H:%M"), UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 14), C.teks, 15, FONT_JUDUL)
+		jamMini.TextXAlignment, jamMini.ZIndex = Enum.TextXAlignment.Center, 30
+		jamMini:SetAttribute("Tetap", true)
+		mini(hp, {Size = UDim2.new(1, -16, 0, 14), Position = UDim2.fromOffset(8, 40), BackgroundColor3 = C.teks, BackgroundTransparency = 0.75, ZIndex = 30}, 5)
+		for k = 0, 3 do
+			mini(hp, {Size = UDim2.fromOffset(9, 9), Position = UDim2.new(0.5, -23 + k * 12, 1, -15), BackgroundColor3 = k == 0 and tema.aksen or C.teks, ZIndex = 30}, 3)
+		end
+		-- bingkai terpisah: stroke di luar CanvasGroup agar tidak terpotong
+		local bingkai = mini(sel, {Size = hp.Size, Position = hp.Position, BackgroundTransparency = 1, ZIndex = 2}, 12)
+		local garis = buat("UIStroke", {Color = C.garis, Thickness = 1}, bingkai)
+		garis:SetAttribute("Pratinjau", true)
+		local centang = label(sel, "✓", UDim2.fromOffset(18, 18), UDim2.new(1, -23, 0, 7), Color3.new(0, 0, 0), 12, FONT_JUDUL)
+		centang.BackgroundTransparency, centang.BackgroundColor3 = 0, Color3.new(1, 1, 1)
+		centang.TextXAlignment, centang.ZIndex, centang.Visible = Enum.TextXAlignment.Center, 3, false
+		centang:SetAttribute("Tetap", true)
+		centang:SetAttribute("Pratinjau", true)
+		sudut(centang, 9)
+		local nm = label(sel, tema.nama, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 1, -16), C.teks, 11)
+		nm.TextXAlignment = Enum.TextXAlignment.Center
+		nm:SetAttribute("Tetap", true)
+		penandaTema[i] = {garis = garis, centang = centang}
+		sel.Activated:Connect(function()
+			if sudahBersih then return end
+			pilihTema(i)
+			notif("Tema: " .. tema.nama)
+		end)
+	end
+end
+kotakGambar = E.Kotak(halSet, "ID gambar", function(teks)
 	if teks:match("^%s*$") then
 		gambarAktif = false
 		terapkanLatar()
@@ -1744,15 +1949,10 @@ function Window:Ukuran(l, t)
 	simpan("_sys/ukuran", {w = lebar, h = tinggi, f = ukuran / skalaAsli})
 end
 function Window:Tema(nama) -- nama tema: "Polos", "Aurora", "Senja", dst
-	for i, t in ipairs(TEMA) do
-		if t.nama:lower() == tostring(nama):lower() then
-			temaIdx = i
-			simpan("_sys/tema", i)
-			terapkanLatar()
-			return true
-		end
-	end
-	return false
+	local i = cariTema(nama)
+	if not i then return false end
+	pilihTema(i)
+	return true
 end
 function Window:Transparansi(persen) sliderTransp:Set(persen) end
 function Window:Judul(judul, sub)
