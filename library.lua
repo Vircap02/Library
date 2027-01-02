@@ -52,11 +52,12 @@ local function cariDesain(id)
 end
 
 -- Layar pilih desain. Menunggu sampai salah satu kartu ditekan, lalu mengembalikan desainnya
-local function layarPilih(gui, C)
+local function layarPilih(gui, C, bisaBatal)
 	local function buat(kelas, props, induk, r)
 		local o = Instance.new(kelas)
 		if o:IsA("GuiObject") then o.BorderSizePixel = 0 end -- UIScale dll. tidak punya properti ini
 		for k, v in pairs(props) do o[k] = v end
+		if o:IsA("GuiObject") then o:SetAttribute("Pratinjau", true) end -- tidak ikut gaya tema
 		if r then
 			local c = Instance.new("UICorner")
 			c.CornerRadius = UDim.new(0, r)
@@ -89,6 +90,13 @@ local function layarPilih(gui, C)
 	}, kotak)
 
 	local hasil
+	if bisaBatal then
+		local batal = buat("TextButton", {
+			Text = "×", Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -36, 0, 9),
+			BackgroundColor3 = C.kartu, TextColor3 = C.teks, TextSize = 18, Font = Enum.Font.GothamBold,
+		}, kotak, 14)
+		batal.Activated:Connect(function() hasil = false end)
+	end
 	for i, d in ipairs(DESAIN) do
 		local kartu = buat("TextButton", {
 			Text = "", Size = UDim2.fromOffset(132, 118), BackgroundColor3 = C.kartu,
@@ -127,7 +135,7 @@ local function layarPilih(gui, C)
 		kartu.Activated:Connect(function() hasil = hasil or d end)
 	end
 
-	while not hasil and gui.Parent do task.wait() end
+	while hasil == nil and gui.Parent do task.wait() end
 	latar:Destroy()
 	return hasil
 end
@@ -1935,6 +1943,20 @@ function gambarDariId(id)
 end
 
 -- ===== HALAMAN PENGATURAN (tombol di header) =====
+E.Bagian(halSet, "Desain")
+local sedangPilih = false
+E.Tombol(halSet, "Ganti desain (" .. D.nama .. ")", function()
+	if opsi.desain then return notif("Desain dikunci lewat opsi script", 3, "peringatan") end
+	if sedangPilih then return end
+	sedangPilih = true
+	local baru = layarPilih(gui, C, true)
+	sedangPilih = false
+	if not baru then return end
+	simpanan["_sys/desain"], simpanan["_sys/tema"], simpanan["_sys/ukuran"] = baru.id, baru.tema, nil
+	menunggu = false
+	tulisConfig()
+	notif("Desain " .. baru.nama .. " dipakai setelah execute ulang", 4, "sukses")
+end)
 E.Bagian(halSet, "Tampilan")
 -- Galeri tema: tiap pilihan berupa HP mini dengan wallpaper-nya
 local kotakGambar
@@ -2046,12 +2068,6 @@ E.Tombol(halSet, "Reset posisi & ukuran", function()
 	simpan("_sys/pos", {awalX, awalY})
 	simpan("_sys/ukuran", {w = L, h = T, f = 1})
 	simpan("_sys/bulat", nil)
-end)
-E.Tombol(halSet, "Ganti desain", function()
-	simpanan["_sys/desain"], simpanan["_sys/ukuran"] = nil, nil
-	menunggu = false
-	tulisConfig()
-	notif("Execute ulang untuk pilih desain", 3)
 end)
 E.Tombol(halSet, "Hapus config tersimpan", function()
 	simpanan, menunggu = {}, false
