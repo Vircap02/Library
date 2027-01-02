@@ -55,7 +55,7 @@ end
 local function layarPilih(gui, C)
 	local function buat(kelas, props, induk, r)
 		local o = Instance.new(kelas)
-		o.BorderSizePixel = 0
+		if o:IsA("GuiObject") then o.BorderSizePixel = 0 end -- UIScale dll. tidak punya properti ini
 		for k, v in pairs(props) do o[k] = v end
 		if r then
 			local c = Instance.new("UICorner")
