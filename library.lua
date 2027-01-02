@@ -5,6 +5,133 @@
 --   Tab:Tombol("Aksi", function() end)
 local Library = {}
 
+-- ===== DAFTAR DESAIN =====
+-- lebar/tinggi = ukuran awal, sudut = layar, tepi = tebal bezel, status = tinggi status bar
+local DESAIN = {
+	{id = "hp", tema = "Polos", daftarTema = {"Polos", "Sakura", "Mint"}, nama = "HP", lebar = 260, tinggi = 450, minLebar = 200, sudut = 30, tepi = 8, sudutTepi = 38, status = 22, tombolSamping = true, pulau = true, garisHome = true},
+	{id = "tablet", tema = "Lautan", daftarTema = {"Lautan", "Karang", "Pasir"}, nama = "Tablet", lebar = 400, tinggi = 420, minLebar = 280, sudut = 18, tepi = 14, sudutTepi = 30, status = 22, kamera = true, garisHome = true},
+	{id = "pc", tema = "Gunung", daftarTema = {"Gunung", "Fajar", "Kabut"}, nama = "PC", lebar = 460, tinggi = 320, minLebar = 340, sudut = 10, tepi = 1, sudutTepi = 11, status = 0, sisi = 110},
+	{id = "minimal", tema = "Hitam Putih", daftarTema = {"Hitam Putih", "Arang", "Nila"}, nama = "Minimal", lebar = 260, tinggi = 360, minLebar = 200, sudut = 16, tepi = 0, status = 0},
+	{id = "arloji", tema = "Galaksi", daftarTema = {"Galaksi", "Emas", "Safir"}, nama = "Arloji", lebar = 230, tinggi = 280, minLebar = 210, sudut = 34, tepi = 10, sudutTepi = 44, status = 0, atas = 55, bawah = 55, kanan = 18,
+		hiasan = {{0.2, 0, 0, -55, 0.6, 0, 0, 45, {48, 50, 60}, 12}, {0.2, 0, 1, 10, 0.6, 0, 0, 45, {48, 50, 60}, 12}, {1, 10, 0.3, 0, 0, 8, 0, 36, {180, 150, 90}, 3}}},
+	{id = "laptop", tema = "Aurora", daftarTema = {"Aurora", "Kopi", "Indigo"}, nama = "Laptop", lebar = 460, tinggi = 300, minLebar = 340, sudut = 6, tepi = 10, sudutTepi = 14, status = 0, sisi = 110, bawah = 28, kiri = 40, kanan = 40,
+		hiasan = {{0, -40, 1, 11, 1, 80, 0, 14, {150, 155, 166}, 6}, {0.5, -35, 1, 11, 0, 70, 0, 5, {90, 94, 104}, 3}}},
+	{id = "tv", tema = "Senja", daftarTema = {"Senja", "Bioskop", "Siaran"}, nama = "TV", lebar = 480, tinggi = 310, minLebar = 340, sudut = 4, tepi = 16, sudutTepi = 10, status = 0, sisi = 110, bawah = 44,
+		hiasan = {{0.5, -14, 1, 16, 0, 28, 0, 18, {40, 42, 48}, 0}, {0.5, -70, 1, 34, 0, 140, 0, 8, {70, 74, 84}, 4}, {1, -14, 1, 6, 0, 5, 0, 5, {224, 82, 92}, 3}}},
+	{id = "konsol", tema = "Neon", daftarTema = {"Neon", "Turbo", "Toxic"}, nama = "Konsol", lebar = 400, tinggi = 310, minLebar = 300, sudut = 6, tepi = 8, sudutTepi = 12, status = 22, kiri = 58, kanan = 58,
+		hiasan = {{0, -58, 0, -8, 0, 52, 1, 16, {0, 150, 200}, 18}, {1, 6, 0, -8, 0, 52, 1, 16, {232, 70, 80}, 18},
+			{0, -44, 0.22, 0, 0, 24, 0, 24, {20, 22, 28}, 12}, {1, 20, 0.6, 0, 0, 24, 0, 24, {20, 22, 28}, 12}}},
+	{id = "gameboy", tema = "Retro", daftarTema = {"Retro", "Anggur", "Teal"}, nama = "Game Boy", lebar = 260, tinggi = 330, minLebar = 220, sudut = 8, tepi = 18, tepiBawah = 110, sudutTepi = 22, status = 0, bawah = 110, warnaTepi = {176, 178, 170},
+		hiasan = {{0, 10, 1, 49, 0, 54, 0, 18, {35, 37, 42}, 3}, {0, 28, 1, 31, 0, 18, 0, 54, {35, 37, 42}, 3},
+			{1, -38, 1, 32, 0, 30, 0, 30, {150, 35, 90}, 15}, {1, -76, 1, 52, 0, 30, 0, 30, {150, 35, 90}, 15}}},
+	{id = "arcade", tema = "Lava", daftarTema = {"Lava", "Synthwave", "Permen"}, nama = "Arcade", lebar = 320, tinggi = 360, minLebar = 240, sudut = 4, tepi = 14, tepiAtas = 46, tepiBawah = 58, sudutTepi = 16, status = 0, atas = 46, bawah = 58, warnaTepi = {70, 30, 110},
+		hiasan = {{0, 6, 0, -36, 1, -12, 0, 22, {250, 190, 40}, 6}, {0, 30, 1, 22, 0, 22, 0, 22, {235, 60, 70}, 11},
+			{1, -40, 1, 24, 0, 18, 0, 18, {60, 210, 120}, 9}, {1, -68, 1, 24, 0, 18, 0, 18, {76, 141, 255}, 9}}},
+	{id = "terminal", tema = "Matrix", daftarTema = {"Matrix", "Amber", "Biru DOS"}, nama = "Terminal", lebar = 440, tinggi = 310, minLebar = 320, sudut = 0, tepi = 3, tepiAtas = 22, sudutTepi = 6, status = 0, sisi = 110, atas = 22, warnaTepi = {20, 60, 40},
+		hiasan = {{0, 6, 0, -16, 0, 10, 0, 10, {255, 95, 86}, 5}, {0, 22, 0, -16, 0, 10, 0, 10, {255, 189, 46}, 5}, {0, 38, 0, -16, 0, 10, 0, 10, {39, 201, 63}, 5}}},
+}
+-- Menggambar ornamen desain (dipakai jendela utama dan pratinjau). k = skala
+local function gambarHiasan(induk, d, k)
+	for _, h in ipairs(d.hiasan or {}) do
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.Position = UDim2.new(h[1], h[2] * k, h[3], h[4] * k)
+		f.Size = UDim2.new(h[5], h[6] * k, h[7], h[8] * k)
+		f.BackgroundColor3 = Color3.fromRGB(h[9][1], h[9][2], h[9][3])
+		f:SetAttribute("Tetap", true)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, math.floor(h[10] * k + 0.5))
+		c.Parent = f
+		f.Parent = induk
+	end
+end
+local function cariDesain(id)
+	for _, d in ipairs(DESAIN) do
+		if d.id == tostring(id):lower() then return d end
+	end
+end
+
+-- Layar pilih desain. Menunggu sampai salah satu kartu ditekan, lalu mengembalikan desainnya
+local function layarPilih(gui, C)
+	local function buat(kelas, props, induk, r)
+		local o = Instance.new(kelas)
+		o.BorderSizePixel = 0
+		for k, v in pairs(props) do o[k] = v end
+		if r then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, r)
+			c.Parent = o
+		end
+		o.Parent = induk
+		return o
+	end
+	local function teks(induk, isi, ukuran, posisi, besar, font)
+		return buat("TextLabel", {
+			Text = isi, Size = ukuran, Position = posisi, TextSize = besar, Font = font,
+			TextColor3 = C.teks, BackgroundTransparency = 1,
+		}, induk)
+	end
+
+	local latar = buat("Frame", {
+		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Active = true,
+	}, gui)
+	local kotak = buat("Frame", {
+		Size = UDim2.fromOffset(300, 300), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.latar,
+	}, latar, 16)
+	local layar = workspace.CurrentCamera.ViewportSize
+	buat("UIScale", {Scale = math.min(1.2, (layar.X - 30) / 300, (layar.Y - 90) / 300)}, kotak)
+	teks(kotak, "Pilih desain", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 12), 16, Enum.Font.GothamBold)
+
+	local daftar = buat("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, -50), Position = UDim2.fromOffset(0, 44), BackgroundTransparency = 1,
+		ScrollBarThickness = 4, CanvasSize = UDim2.fromOffset(0, math.ceil(#DESAIN / 2) * 126),
+	}, kotak)
+
+	local hasil
+	for i, d in ipairs(DESAIN) do
+		local kartu = buat("TextButton", {
+			Text = "", Size = UDim2.fromOffset(132, 118), BackgroundColor3 = C.kartu,
+			Position = UDim2.fromOffset(12 + ((i - 1) % 2) * 144, math.floor((i - 1) / 2) * 126),
+		}, daftar, 10)
+		-- gambar kecil bentuk desainnya, lengkap dengan ornamennya
+		local kr, kn, at, bw = d.kiri or d.tepi, d.kanan or d.tepi, d.atas or d.tepi, d.bawah or d.tepi
+		local k = math.min(108 / (d.lebar + kr + kn), 82 / (d.tinggi + at + bw))
+		local w, h = d.lebar * k, d.tinggi * k
+		local dasar = buat("Frame", {
+			Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(66 - w / 2 + (kr - kn) * k / 2, 50 - h / 2 + (at - bw) * k / 2),
+		}, kartu)
+		local te = math.max(d.tepi * k, 2)
+		local ta, tb = math.max((d.tepiAtas or d.tepi) * k, 2), math.max((d.tepiBawah or d.tepi) * k, 2)
+		buat("Frame", {
+			Size = UDim2.new(1, te * 2, 1, ta + tb), Position = UDim2.fromOffset(-te, -ta),
+			BackgroundColor3 = d.warnaTepi and Color3.fromRGB(unpack(d.warnaTepi)) or (d.tepi > 0 and Color3.fromRGB(92, 96, 108) or C.aksen),
+		}, dasar, math.floor(d.sudut / 4) + 3)
+		gambarHiasan(dasar, d, k)
+		local muka = buat("Frame", {
+			Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.latar, ClipsDescendants = true,
+		}, dasar, math.floor(d.sudut / 4))
+		buat("Frame", {Size = UDim2.new(0.5, 0, 0, 4), Position = UDim2.fromOffset(6, 10), BackgroundColor3 = C.aksen}, muka, 2)
+		local kiri = d.sisi and 22 or 6
+		for b = 0, 2 do
+			buat("Frame", {Size = UDim2.new(1, -kiri - 6, 0, 7), Position = UDim2.fromOffset(kiri, 20 + b * 11), BackgroundColor3 = C.garis}, muka, 2)
+		end
+		if d.sisi then
+			buat("Frame", {Size = UDim2.new(0, 12, 1, -26), Position = UDim2.fromOffset(5, 20), BackgroundColor3 = C.kartu}, muka, 3)
+		end
+		if d.pulau then
+			buat("Frame", {Size = UDim2.fromOffset(16, 4), Position = UDim2.new(0.5, -8, 0, 2), BackgroundColor3 = Color3.new(0, 0, 0)}, muka, 2)
+		end
+		teks(kartu, d.nama, UDim2.new(1, 0, 0, 16), UDim2.new(0, 0, 1, -20), 12, Enum.Font.GothamMedium)
+		kartu.Activated:Connect(function() hasil = hasil or d end)
+	end
+
+	while not hasil and gui.Parent do task.wait() end
+	latar:Destroy()
+	return hasil
+end
+
 function Library.new(opsi)
 opsi = opsi or {}
 local Players = game:GetService("Players")
@@ -22,10 +149,6 @@ local NAMA = "Hub_" .. namaFile
 local FONT_JUDUL = Enum.Font.GothamBold
 local FONT_ISI = Enum.Font.GothamMedium
 
-local ST = 22 -- tinggi status bar HP
-local L, T, TH = 260, 450, 52 + ST -- lebar, tinggi awal, tinggi header
-local LEBAR_MIN, LEBAR_MAKS, TINGGI_MIN, TINGGI_MAKS = 200, 520, 180, 640
-local lebar, tinggi = L, T
 
 local C = {
 	latar = Color3.fromRGB(24, 26, 32),
@@ -134,13 +257,30 @@ saatTutup(function()
 	end
 end)
 
+-- ===== PILIH DESAIN (hanya muncul kalau belum ada pilihan tersimpan) =====
+local D = cariDesain(opsi.desain) or cariDesain(simpanan["_sys/desain"])
+if not D then
+	D = layarPilih(gui, C)
+	if not D then coroutine.yield() end -- script di-execute ulang saat masih memilih: yang lama berhenti di sini
+	simpanan["_sys/desain"] = D.id
+	simpanan["_sys/ukuran"] = nil -- ukuran lama milik desain lain
+	simpanan["_sys/tema"] = D.tema
+	tulisConfig() -- langsung ditulis, tidak ditunda
+end
+
+local ST = D.status -- tinggi status bar
+local L, T, TH = D.lebar, D.tinggi, 52 + ST -- lebar, tinggi awal, tinggi header
+local LEBAR_MIN, LEBAR_MAKS, TINGGI_MIN, TINGGI_MAKS = D.minLebar, 620, 180, 640
+local lebar, tinggi = L, T
+
 -- ===== JENDELA =====
 local ukSimpan = ambil("_sys/ukuran", nil)
 if type(ukSimpan) == "table" then
 	lebar = math.clamp(tonumber(ukSimpan.w) or L, LEBAR_MIN, LEBAR_MAKS)
 	tinggi = math.clamp(tonumber(ukSimpan.h) or T, TINGGI_MIN, TINGGI_MAKS)
 end
-local posPanel = UDim2.fromOffset(30, 30)
+local awalX, awalY = math.max(30, (D.kiri or 0) + 8), math.max(30, (D.atas or 0) + 8)
+local posPanel = UDim2.fromOffset(awalX, awalY)
 local posSimpan = ambil("_sys/pos", nil)
 if type(posSimpan) == "table" then
 	local v = workspace.CurrentCamera.ViewportSize
@@ -153,30 +293,47 @@ local root = buat("Frame", {
 	Size = UDim2.fromOffset(lebar, tinggi), Position = posPanel, BackgroundTransparency = 1,
 }, gui)
 local layar = workspace.CurrentCamera.ViewportSize
-local skala = buat("UIScale", {Scale = math.min(1, (layar.Y - 70) / (T + 20))}, root)
+local skala = buat("UIScale", {Scale = math.min(1, (layar.Y - 70) / (T + math.max(20, (D.atas or 0) + (D.bawah or 0))),
+	(layar.X - 40) / (L + math.max(20, (D.kiri or 0) + (D.kanan or 0))))}, root)
 local skalaAsli = skala.Scale
 local ukuran = skalaAsli * ((type(ukSimpan) == "table" and math.clamp(tonumber(ukSimpan.f) or 1, 0.85, 1.4)) or 1)
 
--- ===== BODI HP: tombol samping + bezel (Tetap = tidak ikut transparansi) =====
-for _, t in ipairs({{0, -11, 0.16, 0.06}, {0, -11, 0.25, 0.1}, {0, -11, 0.37, 0.1}, {1, 7, 0.27, 0.14}}) do
-	local tb = buat("Frame", {
-		Size = UDim2.new(0, 4, t[4], 0), Position = UDim2.new(t[1], t[2], t[3], 0),
-		BackgroundColor3 = Color3.fromRGB(70, 74, 84), ZIndex = 0,
-	}, root)
-	tb:SetAttribute("Tetap", true)
-	sudut(tb, 2)
+-- ===== BODI: tombol samping + bezel (Tetap = tidak ikut transparansi) =====
+if D.tombolSamping then
+	for _, t in ipairs({{0, -11, 0.16, 0.06}, {0, -11, 0.25, 0.1}, {0, -11, 0.37, 0.1}, {1, 7, 0.27, 0.14}}) do
+		local tb = buat("Frame", {
+			Size = UDim2.new(0, 4, t[4], 0), Position = UDim2.new(t[1], t[2], t[3], 0),
+			BackgroundColor3 = Color3.fromRGB(70, 74, 84), ZIndex = 0,
+		}, root)
+		tb:SetAttribute("Tetap", true)
+		sudut(tb, 2)
+	end
 end
-local bezel = buat("Frame", {
-	Size = UDim2.new(1, 16, 1, 16), Position = UDim2.fromOffset(-8, -8),
-	BackgroundColor3 = Color3.fromRGB(6, 6, 8), ZIndex = 0,
-}, root)
-bezel:SetAttribute("Tetap", true)
-sudut(bezel, 38)
-buat("UIStroke", {Color = Color3.fromRGB(92, 96, 108), Thickness = 2}, bezel)
+if D.tepi > 0 then
+	local bezel = buat("Frame", {
+		Size = UDim2.new(1, D.tepi * 2, 1, (D.tepiAtas or D.tepi) + (D.tepiBawah or D.tepi)),
+		Position = UDim2.fromOffset(-D.tepi, -(D.tepiAtas or D.tepi)),
+		BackgroundColor3 = D.warnaTepi and Color3.fromRGB(unpack(D.warnaTepi)) or Color3.fromRGB(6, 6, 8), ZIndex = 0,
+	}, root)
+	bezel:SetAttribute("Tetap", true)
+	bezel:SetAttribute("Layar", true)
+	sudut(bezel, D.sudutTepi)
+	buat("UIStroke", {Color = Color3.fromRGB(92, 96, 108), Thickness = D.tepi > 2 and 2 or 1}, bezel)
+	if D.kamera then
+		local kam = buat("Frame", {
+			Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0.5, -3, 0, 4),
+			BackgroundColor3 = Color3.fromRGB(40, 56, 96),
+		}, bezel)
+		kam:SetAttribute("Tetap", true)
+		sudut(kam, 3)
+	end
+end
+gambarHiasan(root, D, 1)
 local muka = buat("Frame", {
 	Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.latar, ClipsDescendants = true,
 }, root)
-sudut(muka, 30)
+muka:SetAttribute("Layar", true)
+sudut(muka, D.sudut)
 local tepi = buat("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 1.2}, muka)
 local kilau = buat("UIGradient", {Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, C.aksen),
@@ -192,12 +349,13 @@ local latarTema = buat("CanvasGroup", {
 	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0, Visible = false,
 }, muka)
 latarTema:SetAttribute("Tetap", true)
-sudut(latarTema, 30)
+sudut(latarTema, D.sudut)
 local latarGambar = buat("ImageLabel", {
 	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0,
 	ScaleType = Enum.ScaleType.Crop, ImageColor3 = Color3.fromRGB(170, 170, 170), Visible = false,
 }, muka)
-sudut(latarGambar, 30)
+latarGambar:SetAttribute("Layar", true)
+sudut(latarGambar, D.sudut)
 
 -- ===== HEADER: judul, pengaturan, minimize, close =====
 local header = buat("Frame", {
@@ -247,25 +405,30 @@ local function hias(induk, ukur, pos, warna, r)
 	sudut(f, r)
 	return f
 end
-local jam = label(header, os.date("%H:%M"), UDim2.fromOffset(40, 16), UDim2.fromOffset(20, 5), C.teks, 11, FONT_JUDUL)
-local pulau = hias(header, UDim2.fromOffset(68, 17), UDim2.new(0.5, -34, 0, 5), Color3.new(0, 0, 0), 9)
-hias(pulau, UDim2.fromOffset(7, 7), UDim2.new(1, -15, 0.5, -3), Color3.fromRGB(22, 32, 58), 4)
-for i = 1, 4 do -- sinyal
-	hias(header, UDim2.fromOffset(3, 2 + i * 2), UDim2.new(1, -65 + i * 5, 0, 16 - i * 2), C.teks, 1)
-end
-local baterai = hias(header, UDim2.fromOffset(19, 10), UDim2.new(1, -38, 0, 8), C.redup, 3)
-hias(baterai, UDim2.fromOffset(13, 6), UDim2.fromOffset(2, 2), C.teks, 1)
-hias(header, UDim2.fromOffset(2, 4), UDim2.new(1, -18, 0, 11), C.redup, 1)
-task.spawn(function()
-	while not sudahBersih do
-		jam.Text = os.date("%H:%M")
-		task.wait(5)
+if ST > 0 then
+	local jam = label(header, os.date("%H:%M"), UDim2.fromOffset(40, 16), UDim2.fromOffset(20, 5), C.teks, 11, FONT_JUDUL)
+	if D.pulau then
+		local pulau = hias(header, UDim2.fromOffset(68, 17), UDim2.new(0.5, -34, 0, 5), Color3.new(0, 0, 0), 9)
+		hias(pulau, UDim2.fromOffset(7, 7), UDim2.new(1, -15, 0.5, -3), Color3.fromRGB(22, 32, 58), 4)
 	end
-end)
+	for i = 1, 4 do -- sinyal
+		hias(header, UDim2.fromOffset(3, 2 + i * 2), UDim2.new(1, -65 + i * 5, 0, 16 - i * 2), C.teks, 1)
+	end
+	local baterai = hias(header, UDim2.fromOffset(19, 10), UDim2.new(1, -38, 0, 8), C.redup, 3)
+	hias(baterai, UDim2.fromOffset(13, 6), UDim2.fromOffset(2, 2), C.teks, 1)
+	hias(header, UDim2.fromOffset(2, 4), UDim2.new(1, -18, 0, 11), C.redup, 1)
+	task.spawn(function()
+		while not sudahBersih do
+			jam.Text = os.date("%H:%M")
+			task.wait(5)
+		end
+	end)
+end
 
--- Garis home di bawah layar
-local garisHome = hias(muka, UDim2.fromOffset(90, 4), UDim2.new(0.5, -45, 1, -8), C.teks, 2)
-garisHome.ZIndex = 5
+if D.garisHome then
+	local garisHome = hias(muka, UDim2.fromOffset(90, 4), UDim2.new(0.5, -45, 1, -8), C.teks, 2)
+	garisHome.ZIndex = 5
+end
 
 local badan = buat("Frame", {
 	Size = UDim2.new(1, 0, 1, -TH), Position = UDim2.fromOffset(0, TH),
@@ -345,17 +508,20 @@ local ruangBawah = yBawah
 -- ===== HALAMAN DAN TAB =====
 local tabs, aktifTab, setelanTerbuka, atasHal = {}, nil, false, 10
 local ruangTab = 0
-local barTab = buat("Frame", { -- navigasi bawah seperti aplikasi HP
-	Size = UDim2.new(1, -24, 0, 42), Position = UDim2.new(0, 12, 1, -(ruangBawah + 42)),
+local SISI = D.sisi or 0 -- > 0: tab disusun tegak di kiri
+local geserSisi = 0
+local barTab = buat("Frame", {
+	Size = SISI > 0 and UDim2.new(0, SISI, 1, -(ruangBawah + 10)) or UDim2.new(1, -24, 0, 42),
+	Position = SISI > 0 and UDim2.fromOffset(12, 10) or UDim2.new(0, 12, 1, -(ruangBawah + 42)),
 	BackgroundColor3 = C.kartu, Visible = false,
 }, badan)
-sudut(barTab, 21)
+sudut(barTab, SISI > 0 and 8 or 21)
 buat("UIPadding", {
 	PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4),
 	PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4),
 }, barTab)
 buat("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+	FillDirection = SISI > 0 and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
 }, barTab)
 
 local function buatHal(nama)
@@ -369,13 +535,14 @@ end
 local halSet = buatHal("Pengaturan")
 
 local function ukurHal(hal)
-	hal.Size = UDim2.new(1, -24, 1, -(atasHal + ruangBawah + ruangTab))
-	hal.Position = UDim2.fromOffset(12, atasHal)
+	hal.Size = UDim2.new(1, -24 - geserSisi, 1, -(atasHal + ruangBawah + ruangTab))
+	hal.Position = UDim2.fromOffset(12 + geserSisi, atasHal)
 end
 local function tata() -- bar tab hanya muncul kalau ada 2 tab atau lebih
 	local tampilBar = #tabs >= 2 and not setelanTerbuka
 	barTab.Visible = tampilBar
-	ruangTab = tampilBar and 50 or 0
+	ruangTab = (tampilBar and SISI == 0) and 50 or 0
+	geserSisi = (tampilBar and SISI > 0) and SISI + 8 or 0
 	for _, t in ipairs(tabs) do ukurHal(t.hal) end
 	ukurHal(halSet)
 end
@@ -392,8 +559,8 @@ local function tampilkan(animasi)
 	tata()
 	local hal = setelanTerbuka and halSet or (aktifTab and aktifTab.hal)
 	if animasi and hal then
-		hal.Position = UDim2.fromOffset(40, atasHal)
-		tween(hal, {Position = UDim2.fromOffset(12, atasHal)})
+		hal.Position = UDim2.fromOffset(40 + geserSisi, atasHal)
+		tween(hal, {Position = UDim2.fromOffset(12 + geserSisi, atasHal)})
 	end
 end
 btnGear.Activated:Connect(function()
@@ -407,7 +574,7 @@ local function buatTab(nama)
 		AutoButtonColor = false, LayoutOrder = #tabs + 1, TextScaled = true,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, barTab)
-	sudut(tombol, 17)
+	sudut(tombol, SISI > 0 and 6 or 17)
 	buat("UITextSizeConstraint", {MaxTextSize = 13, MinTextSize = 8}, tombol)
 	buat("UIPadding", {PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, tombol)
 	local t = {nama = nama, tombol = tombol, hal = buatHal(nama), bobot = math.max(utf8.len(nama) or 8, 8)}
@@ -416,7 +583,7 @@ local function buatTab(nama)
 	for _, x in ipairs(tabs) do total = total + x.bobot end
 	for _, x in ipairs(tabs) do
 		local porsi = x.bobot / total
-		x.tombol.Size = UDim2.new(porsi, -4 * (n - 1) * porsi, 1, 0)
+		x.tombol.Size = SISI > 0 and UDim2.new(1, 0, 0, 30) or UDim2.new(porsi, -4 * (n - 1) * porsi, 1, 0)
 	end
 	tombol.Activated:Connect(function()
 		setelanTerbuka, aktifTab = false, t
@@ -1566,12 +1733,65 @@ local TEMA = {
 			{0.08, 0.72, 1.1, 0, rgb(255, 255, 255), 0.92, 0.5, 0},
 			{0.62, 0.9, 0.55, 0, rgb(0, 0, 0), 0.55, 0.5, 0},
 	}},
+	{nama = "Retro", font = Enum.Font.Arcade, lengkung = 0.2, kartu = rgb(48, 66, 40), berbingkai = true, aksen = rgb(122, 150, 44), warna = {rgb(24, 40, 24), rgb(44, 68, 36), rgb(76, 100, 40)},
+		bentuk = {
+			{0.18, 0.88, 0.24, 0, rgb(155, 188, 15), 0.6, 0, 0},
+			{0.44, 0.93, 0.24, 0, rgb(139, 172, 15), 0.7, 0, 0},
+			{0.82, 0.14, 0.14, 0, rgb(202, 220, 120), 0.4, 0, 0},
+	}},
+	{nama = "Matrix", font = Enum.Font.Code, lengkung = 0.1, kartu = rgb(8, 30, 18), berbingkai = true, aksen = rgb(30, 160, 80), warna = {rgb(0, 6, 3), rgb(2, 18, 10), rgb(4, 40, 20)},
+		bentuk = {
+			{0.12, 0.3, 0.012, 0.4, rgb(60, 255, 130), 0.75, 0, 0},
+			{0.38, 0.65, 0.012, 0.3, rgb(60, 255, 130), 0.82, 0, 0},
+			{0.67, 0.22, 0.012, 0.35, rgb(60, 255, 130), 0.8, 0, 0},
+			{0.9, 0.7, 0.012, 0.45, rgb(60, 255, 130), 0.75, 0, 0},
+	}},
 }
+
+-- Tema varian: {nama, pola wallpaper yang dipinjam, aksen, warna atas, tengah, bawah}
+local VARIAN = {
+	{"Mint", "Aurora", "2aaa8a", "06221e", "0f5046", "1e7864"},
+	{"Karang", "Lautan", "e2645a", "3c1420", "96323c", "d26e5a"},
+	{"Pasir", "Gunung", "be8c46", "3c2c1e", "8c6a46", "c8aa78"},
+	{"Fajar", "Gunung", "d26e78", "28203c", "82506e", "dc9678"},
+	{"Kabut", "Lautan", "648ca0", "18222a", "465e6c", "8ca0aa"},
+	{"Arang", "Hitam Putih", "b4643c", "0c0a0a", "241e1c", "463228"},
+	{"Nila", "Hitam Putih", "5a6ee6", "080a1e", "141c46", "283278"},
+	{"Emas", "Galaksi", "b48c32", "0e0a04", "32260a", "64501e"},
+	{"Safir", "Galaksi", "286ee6", "020a1e", "08285a", "145096"},
+	{"Kopi", "Senja", "aa6e46", "1e120c", "503220", "8c6446"},
+	{"Indigo", "Aurora", "6e64dc", "0e0c28", "282264", "463c96"},
+	{"Bioskop", "Senja", "c8283c", "10040a", "46081a", "8c1e28"},
+	{"Siaran", "Aurora", "1e96c8", "04101c", "0a3250", "14648c"},
+	{"Turbo", "Neon", "e66e1e", "140a06", "3c1e08", "1e1428"},
+	{"Toxic", "Neon", "64aa1e", "081004", "1c3208", "280a3c"},
+	{"Anggur", "Neon", "963cb4", "18082a", "3c1450", "6e2882"},
+	{"Teal", "Lautan", "14968c", "041c1c", "084646", "14786e"},
+	{"Synthwave", "Senja", "dc3ca0", "140832", "50146e", "c83c8c"},
+	{"Permen", "Sakura", "e65aaa", "2c1446", "6e3282", "50a0c8"},
+	{"Amber", "Matrix", "c8820a", "0a0600", "1c1200", "322000"},
+	{"Biru DOS", "Matrix", "2878dc", "000428", "000a50", "001478"},
+}
+for _, v in ipairs(VARIAN) do
+	local pola
+	for _, t in ipairs(TEMA) do
+		if t.nama == v[2] then pola = t end
+	end
+	local aksen, atas, tengah = Color3.fromHex(v[3]), Color3.fromHex(v[4]), Color3.fromHex(v[5])
+	local bentuk = {}
+	for _, p in ipairs(pola.bentuk) do
+		local salin = table.clone(p)
+		salin[5] = p[5]:Lerp(aksen, 0.7) -- warna hiasan mengikuti aksen varian
+		table.insert(bentuk, salin)
+	end
+	table.insert(TEMA, {nama = v[1], font = pola.font, lengkung = pola.lengkung, berbingkai = pola.berbingkai,
+		aksen = aksen, kartu = atas:Lerp(tengah, 0.7), warna = {atas, tengah, Color3.fromHex(v[6])}, bentuk = bentuk})
+end
 
 -- Tema tambahan pakai gambar sendiri:
 -- Library.new({temaTambahan = {{nama = "Fotoku", gambar = 123456, aksen = Color3.fromRGB(255, 120, 0)}}})
 for _, t in ipairs(opsi.temaTambahan or {}) do
-	table.insert(TEMA, {nama = t.nama or "Kustom", font = t.font or FONT_ISI, lengkung = t.lengkung or 1, kartu = t.kartu or C.kartu, aksen = t.aksen or C.aksen, gambar = tonumber(t.gambar)})
+	table.insert(TEMA, {nama = t.nama or "Kustom", font = t.font or FONT_ISI, lengkung = t.lengkung or 1, kartu = t.kartu or C.kartu, aksen = t.aksen or C.aksen, gambar = tonumber(t.gambar), semuaDesain = true})
 end
 
 local function cariTema(nama)
@@ -1579,7 +1799,11 @@ local function cariTema(nama)
 		if t.nama:lower() == tostring(nama):lower() then return i end
 	end
 end
-local temaIdx = cariTema(ambil("_sys/tema", "Polos")) or 1
+local function temaCocok(t) -- tema ini milik desain yang sedang dipakai?
+	return t.semuaDesain or table.find(D.daftarTema, t.nama) ~= nil
+end
+local temaIdx = cariTema(ambil("_sys/tema", D.tema))
+if not temaIdx or not temaCocok(TEMA[temaIdx]) then temaIdx = cariTema(D.tema) end
 local gambarAktif = false
 local penandaTema = {} -- bingkai pilihan di galeri tema
 
@@ -1659,7 +1883,7 @@ local function gayakan(o)
 		end)
 	elseif o:IsA("UICorner") then
 		local induk = o.Parent
-		if not induk or induk:GetAttribute("Pratinjau") or induk:IsA("ImageLabel") then return end
+		if not induk or induk:GetAttribute("Pratinjau") or induk:GetAttribute("Layar") or induk:IsA("ImageLabel") then return end
 		local ikut = induk:GetAttribute("Ikut")
 		if induk:GetAttribute("Tetap") and not ikut then return end
 		sudutAsli[o] = sudutAsli[o] or o.CornerRadius.Offset
@@ -1683,11 +1907,11 @@ local function terapkanLatar()
 	gantiWarna("kartu", tema.kartu)
 	for _, o in ipairs(gui:GetDescendants()) do gayakan(o) end
 	latarTema:ClearAllChildren()
-	sudut(latarTema, 30)
+	sudut(latarTema, D.sudut)
 	lukis(latarTema, tema)
 	latarGambar.Visible = gambarAktif
 	latarTema.Visible = (not gambarAktif) and (tema.warna ~= nil or tema.gambar ~= nil)
-	for i, p in ipairs(penandaTema) do
+	for i, p in pairs(penandaTema) do
 		local dipilih = i == temaIdx and not gambarAktif
 		p.garis.Color = dipilih and Color3.new(1, 1, 1) or C.garis
 		p.garis.Thickness = dipilih and 2.5 or 1
@@ -1739,6 +1963,7 @@ do
 		return f
 	end
 	for i, tema in ipairs(TEMA) do
+		if not temaCocok(tema) then continue end
 		local sel = buat("TextButton", {Text = "", BackgroundTransparency = 1, LayoutOrder = i}, galeri)
 		sel:SetAttribute("Tetap", true)
 		local hp = buat("CanvasGroup", {
@@ -1815,12 +2040,18 @@ end, opsi.kunciSembunyi or Enum.KeyCode.RightShift)
 E.Tombol(halSet, "Reset posisi & ukuran", function()
 	lebar, tinggi, ukuran = L, T, skalaAsli
 	tween(skala, {Scale = ukuran})
-	root.Position = UDim2.fromOffset(30, 30)
+	root.Position = UDim2.fromOffset(awalX, awalY)
 	tween(root, {Size = UDim2.fromOffset(L, T)})
 	bulat.Position = UDim2.new(1, -58, 0.4, 0)
-	simpan("_sys/pos", {30, 30})
+	simpan("_sys/pos", {awalX, awalY})
 	simpan("_sys/ukuran", {w = L, h = T, f = 1})
 	simpan("_sys/bulat", nil)
+end)
+E.Tombol(halSet, "Ganti desain", function()
+	simpanan["_sys/desain"], simpanan["_sys/ukuran"] = nil, nil
+	menunggu = false
+	tulisConfig()
+	notif("Execute ulang untuk pilih desain", 3)
 end)
 E.Tombol(halSet, "Hapus config tersimpan", function()
 	simpanan, menunggu = {}, false
